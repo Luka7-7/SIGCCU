@@ -4,6 +4,9 @@
       <a href="{{ route('docente.dashboard') }}" class="btn btn-link px-0">← Volver al portal docente</a>
       <h1 class="page-title">{{ $congreso->nombre }}</h1>
       <p class="text-secondary mb-0">Gestiona las conferencias y talleres de este congreso.</p>
+      <a class="btn btn-outline-success mt-3" href="{{ route('docente.congresos.bitacora', $congreso) }}">
+        Descargar bitácora de asistencias (Excel)
+      </a>
     </div>
 
     @if (session('status'))

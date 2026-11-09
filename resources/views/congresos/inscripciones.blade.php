@@ -40,6 +40,11 @@
             <div class="d-flex flex-wrap gap-2">
               @if ($congreso->usuario_inscrito)
                 <span class="badge bg-green-lt">Ya estás inscrito</span>
+                @if ($congreso->usuario_asistio_actividad > 0)
+                  <a class="btn btn-outline-success" href="{{ route('congresos.constancia', $congreso) }}">
+                    Descargar constancia PDF
+                  </a>
+                @endif
               @elseif ($inscripcionesAbiertas)
                 <a class="btn btn-primary" href="{{ route('congresos.activities', $congreso) }}">
                   Seleccionar actividades

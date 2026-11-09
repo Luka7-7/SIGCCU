@@ -5,6 +5,7 @@ use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\PerfilController;
 use App\Http\Controllers\DocenteController;
+use App\Http\Controllers\DescargasCongresoController;
 use App\Http\Controllers\InscripcionCongresoController;
 use App\Http\Controllers\Administracion\RevisionCongresoController;
 
@@ -19,6 +20,8 @@ Route::middleware('auth')->group(function () {
             ->name('congresos.activities');
         Route::post('/congresos/{congreso}/inscripcion', [InscripcionCongresoController::class, 'store'])
             ->name('congresos.inscripcion.store');
+        Route::get('/congresos/{congreso}/constancia', [DescargasCongresoController::class, 'constancia'])
+            ->name('congresos.constancia');
         Route::post('/congresos/{congreso}/organizador', [InscripcionCongresoController::class, 'applyAsOrganizer'])
             ->name('congresos.organizador.store');
     });
@@ -32,6 +35,8 @@ Route::middleware('auth')->group(function () {
         Route::post('/congresos', [DocenteController::class, 'store'])->name('congresos.store');
         Route::get('/congresos/{congreso}/actividades', [DocenteController::class, 'activities'])
             ->name('congresos.activities');
+        Route::get('/congresos/{congreso}/bitacora', [DescargasCongresoController::class, 'bitacora'])
+            ->name('congresos.bitacora');
         Route::post('/congresos/{congreso}/actividades', [DocenteController::class, 'storeActivity'])
             ->name('congresos.activities.store');
         Route::patch('/congresos/{congreso}/organizador/{usuario}/aceptar', [DocenteController::class, 'acceptOrganizer'])

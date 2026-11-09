@@ -33,6 +33,10 @@ class InscripcionCongresoController extends Controller
             ->withCount([
                 'inscripciones as usuario_inscrito' => fn ($inscripciones) => $inscripciones
                     ->where('usuario_id', $usuario->id),
+                'conferenciasTalleres as usuario_asistio_actividad' => fn ($actividades) => $actividades
+                    ->whereHas('asistencias', fn ($asistencias) => $asistencias
+                        ->where('usuario_id', $usuario->id)
+                        ->where('Activo', true)),
             ])
             ->with([
                 'inscripciones' => fn ($inscripciones) => $inscripciones
