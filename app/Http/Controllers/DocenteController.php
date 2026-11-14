@@ -99,12 +99,35 @@ class DocenteController extends Controller
     {
         $this->authorizeCongressActivities($request, $congreso);
 
+        $busqueda = $request->query('buscar', '');
+        $busqueda = is_string($busqueda) ? mb_substr(trim($busqueda), 0, 120) : '';
+        $tipo = $request->query('tipo', '');
+        $tipo = in_array($tipo, ['conferencia', 'taller'], true) ? $tipo : '';
+
+        $totales = $congreso->conferenciasTalleres()
+            ->selectRaw('tipo, COUNT(*) as total')
+            ->groupBy('tipo')
+            ->pluck('total', 'tipo');
+
+        $actividades = $congreso->conferenciasTalleres()
+            ->when($busqueda !== '', fn ($query) => $query->where(function ($query) use ($busqueda) {
+                $query->where('descripcion', 'like', '%'.$busqueda.'%')
+                    ->orWhere('ubicacion', 'like', '%'.$busqueda.'%');
+            }))
+            ->when($tipo !== '', fn ($query) => $query->where('tipo', $tipo))
+            ->orderBy('fecha')
+            ->orderBy('hora_inicio')
+            ->orderBy('id')
+            ->paginate(6, ['*'], 'actividades_page')
+            ->withQueryString()
+            ->fragment('actividades');
+
         return view('docente.congresos.activities', [
-            'congreso' => $congreso->load([
-                'conferenciasTalleres' => fn ($query) => $query
-                    ->orderBy('fecha')
-                    ->orderBy('hora_inicio'),
-            ]),
+            'congreso' => $congreso,
+            'actividades' => $actividades,
+            'totales' => $totales,
+            'busqueda' => $busqueda,
+            'tipo' => $tipo,
         ]);
     }
 
