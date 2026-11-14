@@ -753,6 +753,58 @@ class DocenteDashboardTest extends TestCase
             ]);
     }
 
+    public function test_docente_congress_pagination_preserves_filters_and_only_lists_their_congresses(): void
+    {
+        $docente = $this->createUser('docente');
+        $otroDocente = $this->createUser('docente');
+
+        foreach (range(1, 9) as $numero) {
+            \App\Models\Congreso::create([
+                'nombre' => 'Congreso paginado '.$numero,
+                'siglas' => 'CP'.$numero,
+                'edicion' => 1,
+                'fecha_inicio' => '2027-03-10',
+                'fecha_fin' => '2027-03-12',
+                'registro_abre' => '2027-01-01 09:00',
+                'registro_cierre' => '2027-02-01 18:00',
+                'descripcion' => 'Congreso para probar paginación.',
+                'minimo_talleres' => 0,
+                'minimo_conferencias' => 0,
+                'eje_tematico' => 'Innovación',
+                'solicitante_id' => $numero === 9 ? $otroDocente->id : $docente->id,
+            ]);
+        }
+
+        $this->actingAs($docente)
+            ->get(route('docente.dashboard', ['filtro' => 'pendientes']))
+            ->assertOk()
+            ->assertViewHas('congresos', fn ($paginator) => $paginator->total() === 8
+                && $paginator->count() === 6
+                && $paginator->first()->nombre === 'Congreso paginado 8')
+            ->assertSee('Paginación de mis congresos')
+            ->assertSee('filtro=pendientes&amp;congresos_page=2#mis-congresos', false)
+            ->assertDontSee('Congreso paginado 9')
+            ->assertDontSee('Congreso paginado 1');
+
+        $this->get(route('docente.dashboard', ['congresos_page' => 2]))
+            ->assertOk()
+            ->assertViewHas('congresos', fn ($paginator) => $paginator->currentPage() === 2
+                && $paginator->count() === 2
+                && ! $paginator->hasMorePages())
+            ->assertSee('Congreso paginado 1')
+            ->assertSee('Congreso paginado 2')
+            ->assertDontSee('Congreso paginado 8');
+    }
+
+    public function test_docente_without_congresses_sees_empty_state_without_pagination(): void
+    {
+        $this->actingAs($this->createUser('docente'))
+            ->get(route('docente.dashboard'))
+            ->assertOk()
+            ->assertSee('Aún no has enviado solicitudes.')
+            ->assertDontSee('Paginación de mis congresos');
+    }
+
     private function createUser(string $rol): Usuario
     {
         $carrera = Carrera::query()->firstOrCreate([

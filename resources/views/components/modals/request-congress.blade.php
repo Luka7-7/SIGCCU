@@ -13,14 +13,18 @@
               enctype="multipart/form-data"
               class="modal-content modal-content-fixed"
               x-ref="form"
+              novalidate
               @submit.prevent="submitForm()">
 
             @csrf
 
             <!-- ================= HEADER INTACTO ================= -->
             <div class="modal-header">
-                <h5 class="modal-title" id="requestCongressModalLabel">Solicitar Nuevo Congreso</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                <div>
+                    <h2 class="modal-title" id="requestCongressModalLabel">Solicitar nuevo congreso</h2>
+                    <p class="text-secondary small mb-0" aria-live="polite" x-text="step === 1 ? 'Paso 1 de 2 · Datos del congreso' : 'Paso 2 de 2 · Fechas, programas y documentos'"></p>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
             </div>
 
             <!-- FEEDBACK DE ERRORES DEVUELTOS POR LARAVEL -->
@@ -107,43 +111,6 @@
                         </div>
                     </div>
 
-                    <!-- Bloque 2: Identidad Visual (Avatar Upload Nativo de Tabler.io) -->
-                    <div class="modal-body border-top">
-                        <div class="row align-items-center" style="width: 100%;">
-                            <div class="col-auto">
-                                <input type="file"
-                                       id="imagen_congreso"
-                                       name="imagen_congreso"
-                                       class="visually-hidden"
-                                       accept="image/jpeg,image/png,image/webp"
-                                       @change="handleImagePreview($event)" />
-
-                                <a href="javascript:void(0)"
-                                   class="avatar avatar-upload avatar-xl rounded cursor-pointer"
-                                   @click="document.getElementById('imagen_congreso').click()">
-                                    <template x-if="!imagePreview">
-                                        <div class="d-flex flex-column align-items-center justify-content-center">
-                                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" class="icon">
-                                                <path d="M12 5l0 14" />
-                                                <path d="M5 12l14 0" />
-                                            </svg>
-                                            <span class="avatar-upload-text">Cargar</span>
-                                        </div>
-                                    </template>
-                                    <template x-if="imagePreview">
-                                        <img :src="imagePreview" class="avatar-img rounded" style="width: 100%; height: 100%; object-fit: cover;" alt="Vista previa" />
-                                    </template>
-                                </a>
-                            </div>
-                            <div class="col">
-                                <label class="form-label mb-1 cursor-pointer" @click="document.getElementById('imagen_congreso').click()">
-                                    Imagen Principal
-                                </label>
-                                <div class="text-secondary text-xs" x-text="imageFileName ? imageFileName : 'Haga clic en el botón para subir la imagen oficial (JPG, PNG o WEBP)'"></div>
-                            </div>
-                        </div>
-                    </div>
-
                 </div>
 
                 <!-- ====================================================== -->
@@ -180,7 +147,7 @@
                             </div>
                             <div class="col-lg-6 mb-3 mb-lg-0">
                                 <label for="registro_abre" class="form-label">Apertura de Registros</label>
-                                <input type="date"
+                                <input type="datetime-local"
                                        id="registro_abre"
                                        name="registro_abre"
                                        class="form-control"
@@ -188,7 +155,7 @@
                             </div>
                             <div class="col-lg-6">
                                 <label for="registro_cierre" class="form-label">Cierre de Registros</label>
-                                <input type="date"
+                                <input type="datetime-local"
                                        id="registro_cierre"
                                        name="registro_cierre"
                                        class="form-control"
@@ -304,7 +271,7 @@
                                         <label class="form-label mb-1 cursor-pointer" @click="document.getElementById('solicitud_pdf').click()">
                                             Documento de Solicitud (PDF)
                                         </label>
-                                        <div class="text-secondary text-xs" x-text="solicitudPdfName ? solicitudPdfName : 'Oficio firmado de solicitud (Máx. 5 MB)'"></div>
+                                        <div class="text-secondary text-xs" x-text="solicitudPdfName ? solicitudPdfName : 'Oficio firmado de solicitud (Máx. 10 MB)'"></div>
                                     </div>
                                 </div>
                             </div>
@@ -410,12 +377,13 @@ document.addEventListener('alpine:init', () => {
         step: 1,
         submitting: false,
         selectInstances: {},
-        imagePreview: null,
-        imageFileName: null,
         solicitudPdfName: null,
         propuestaPdfName: null,
 
         init() {
+            ['nombre', 'siglas', 'eje_tematico', 'edicion', 'descripcion', 'fecha_inicio', 'fecha_fin', 'registro_abre', 'registro_cierre', 'solicitud_pdf', 'propuesta_pdf'].forEach(name => {
+                this.$refs.form.elements.namedItem(name).required = true;
+            });
             const selects = ['areas_participantes', 'unidades_participantes', 'programas'];
 
             selects.forEach(id => {
@@ -435,8 +403,35 @@ document.addEventListener('alpine:init', () => {
                 }
             });
 
-            const hasErrors = Boolean({{ $errors->any() ? 'true' : 'false' }});
-            const errorsArray = @js($errors->keys());
+            const carreras = @js($carreras->map(fn ($carrera) => ['area' => $carrera->area, 'unidad' => $carrera->unidad_academica, 'programa' => $carrera->nombre_carrera])->values());
+            const syncOptions = (id, values) => {
+                const select = this.selectInstances[id];
+                if (!select) return;
+                const selected = select.items.filter(value => values.includes(value));
+                select.clear(true);
+                select.clearOptions();
+                select.addOptions(values.map(value => ({ value, text: value })));
+                select.setValue(selected, true);
+                select.refreshOptions(false);
+                select.close();
+            };
+            const updatePrograms = () => {
+                const areas = this.selectInstances.areas_participantes?.items ?? [];
+                const unidades = this.selectInstances.unidades_participantes?.items ?? [];
+                syncOptions('programas', [...new Set(carreras.filter(carrera => areas.includes(carrera.area) && unidades.includes(carrera.unidad)).map(carrera => carrera.programa))]);
+            };
+            const updateUnits = () => {
+                const areas = this.selectInstances.areas_participantes?.items ?? [];
+                syncOptions('unidades_participantes', [...new Set(carreras.filter(carrera => areas.includes(carrera.area)).map(carrera => carrera.unidad))]);
+                updatePrograms();
+            };
+            this.selectInstances.areas_participantes?.on('change', updateUnits);
+            this.selectInstances.unidades_participantes?.on('change', updatePrograms);
+            updateUnits();
+
+            const requestFields = ['nombre', 'siglas', 'eje_tematico', 'edicion', 'descripcion', 'fecha_inicio', 'fecha_fin', 'registro_abre', 'registro_cierre', 'areas_participantes', 'unidades_participantes', 'programas', 'solicitud_pdf', 'propuesta_pdf'];
+            const errorsArray = @js($errors->keys()).map(field => field.split('.')[0]).filter(field => requestFields.includes(field));
+            const hasErrors = errorsArray.length > 0;
             const step2Fields = [
                 'areas_participantes',
                 'unidades_participantes',
@@ -463,18 +458,6 @@ document.addEventListener('alpine:init', () => {
             }
         },
 
-        handleImagePreview(event) {
-            const file = event.target.files[0];
-            if (file) {
-                this.imageFileName = file.name;
-                const reader = new FileReader();
-                reader.onload = (e) => {
-                    this.imagePreview = e.target.result;
-                };
-                reader.readAsDataURL(file);
-            }
-        },
-
         handleSolicitudPdfUpload(event) {
             const file = event.target.files[0];
             if (file) {
@@ -493,7 +476,17 @@ document.addEventListener('alpine:init', () => {
             }
         },
 
+        validateStep(step) {
+            const invalid = [...this.$refs[`step${step}`].querySelectorAll('input, textarea, select')]
+                .find(field => !field.tomselect && !field.checkValidity());
+            if (!invalid) return true;
+            this.step = step;
+            this.$nextTick(() => invalid.reportValidity());
+            return false;
+        },
+
         nextStep() {
+            if (!this.validateStep(1)) return;
             this.step = 2;
 
             this.$nextTick(() => {
@@ -514,6 +507,14 @@ document.addEventListener('alpine:init', () => {
 
         submitForm() {
             if (this.submitting) return;
+            if (this.step === 1) return this.nextStep();
+            if (!this.validateStep(1) || !this.validateStep(2)) return;
+            for (const select of Object.values(this.selectInstances)) {
+                if (!select.items.length) {
+                    select.focus();
+                    return;
+                }
+            }
 
             Object.values(this.selectInstances).forEach(instance => {
                 instance.close();

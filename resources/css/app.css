@@ -20,6 +20,25 @@ span > a {
     display: none !important;
 }
 
+.congress-followup-popover {
+    --tblr-popover-max-width: min(540px, calc(100vw - 24px));
+    max-width: min(540px, calc(100vw - 24px));
+    z-index: 1060;
+}
+
+.congress-followup-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1040;
+    background-color: rgba(24, 36, 51, 0.08);
+}
+
+.congress-followup-popover .popover-body {
+    max-height: min(65vh, 560px);
+    overflow-y: auto;
+    overflow-wrap: anywhere;
+}
+
 /* ==========================================================================
    SIGCCU DESIGN SYSTEM — FIX MODAL FOOTER & TOMSELECT SCROLL
    ========================================================================== */

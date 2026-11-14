@@ -25,6 +25,10 @@ class DocenteController extends Controller
         return view('docente.dashboard', [
             'usuario' => $usuario,
             'congresos' => $usuario->congresosSolicitados()
+                ->withCount([
+                    'conferenciasTalleres as talleres_count' => fn ($query) => $query->where('tipo', 'taller'),
+                    'conferenciasTalleres as conferencias_count' => fn ($query) => $query->where('tipo', 'conferencia'),
+                ])
                 ->with([
                     'programas',
                     'propuestas.comentarios',
@@ -33,7 +37,9 @@ class DocenteController extends Controller
                         ->with('usuario'),
                 ])
                 ->orderByDesc('id')
-                ->get(),
+                ->paginate(6, ['*'], 'congresos_page')
+                ->withQueryString()
+                ->fragment('mis-congresos'),
             'evaluaciones' => $usuario->evaluador?->propuestas()
                 ->with(['congreso', 'usuario', 'comentarios'])
                 ->orderByDesc('id')

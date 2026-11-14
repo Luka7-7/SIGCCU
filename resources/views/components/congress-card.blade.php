@@ -1,35 +1,39 @@
-<div class="card d-flex flex-column h-100">
-    <a href="#">
-        <img class="card-img-top object-cover" style="height: 160px;" src="{{ asset('static/congress-photos/ciiara_2025.jpg') }}" alt="Portada del Congreso" />
-    </a>
-    
-    <div class="card-body d-flex flex-column">
-        <div class="d-flex align-items-center gap-2 mb-2 flex-wrap">
-            <span class="badge bg-secondary-lt text-secondary">Ciencias de la Computación</span>
-            <span class="badge bg-blue-lt text-blue ms-auto">En Revisión</span>
-        </div>
-
-        <h3 class="card-title text-body font-semibold mb-3">
-            <a href="#" class="text-reset">XI Congreso Internacional de Inteligencia Artificial y Robótica (CIIARA 2026)</a>
-        </h3>
-
-        <div class="mt-auto pt-3 border-top d-flex flex-column gap-2 text-secondary">
-            <div class="d-flex align-items-center gap-2">
-                <svg xmlns="http://www.w3.org/2000/svg" class="icon text-primary" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12z" /><path d="M16 3v4" /><path d="M8 3v4" /><path d="M4 11h16" /></svg>
-                <span>12 – 14 Enero 2026</span>
-            </div>
-            <div class="d-flex align-items-center gap-2">
-                <svg xmlns="http://www.w3.org/2000/svg" class="icon text-primary" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M3 21l18 0" /><path d="M9 8l1 0" /><path d="M9 12l1 0" /><path d="M9 16l1 0" /><path d="M14 8l1 0" /><path d="M14 12l1 0" /><path d="M14 16l1 0" /><path d="M5 21v-16a2 2 0 0 1 2 -2h10a2 2 0 0 1 2 2v16" /></svg>
-                <span class="text-truncate">Centro Universitario de Convenciones</span>
-            </div>
-            <div class="d-flex align-items-center gap-2">
-                <svg xmlns="http://www.w3.org/2000/svg" class="icon text-primary" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M15 9l-6 6" /><path d="M10.5 15.5l-3 -3" /><path d="M13.5 8.5l3 3" /><path d="M12 12m-9 0a9 9 0 1 0 18 0a9 9 0 1 0 -18 0" /></svg>
-                <span class="font-weight-medium text-body">2 Talleres / 4 Conferencias</span>
-            </div>
-        </div>
-
-        <div class="pt-3 mt-3">
-            <a href="#" class="btn btn-outline-primary w-100">Gestionar propuesta</a>
+@props(['congreso'])
+@php
+    $status = $congreso->dictamen ?? 'Pendiente de revisión';
+    $color = match ($congreso->dictamen) {
+        'aceptada' => 'green',
+        'rechazada' => 'red',
+        'con observaciones' => 'yellow',
+        default => 'blue',
+    };
+@endphp
+<article class="card d-flex flex-column h-100">
+    <div class="bg-primary-lt d-flex align-items-center justify-content-center p-4" style="min-height: 160px;" aria-hidden="true">
+        <div class="text-center">
+            <div class="h1 mb-1 text-primary">{{ $congreso->siglas }}</div>
+            <div class="text-secondary">Edición {{ $congreso->edicion }}</div>
         </div>
     </div>
-</div>
+    <div class="card-body d-flex flex-column">
+        <div class="d-flex gap-2 mb-3 flex-wrap">
+            <span class="badge bg-secondary-lt text-wrap">{{ $congreso->eje_tematico }}</span>
+            <span class="badge bg-{{ $color }} text-blue-fg ms-auto">{{ ucfirst($status) }}</span>
+        </div>
+        <h2 class="card-title mb-3">{{ $congreso->nombre }}</h2>
+        <div class="mt-auto pt-3 border-top text-secondary">
+            <p class="mb-2"><i class="ti ti-calendar-event me-2 text-primary" aria-hidden="true"></i>{{ $congreso->fecha_inicio->format('d/m/Y') }} – {{ $congreso->fecha_fin->format('d/m/Y') }}</p>
+            <p class="mb-2"><i class="ti ti-school me-2 text-primary" aria-hidden="true"></i>{{ $congreso->programas->count() }} programa(s) participante(s)</p>
+            <p class="mb-0"><i class="ti ti-presentation me-2 text-primary" aria-hidden="true"></i>{{ $congreso->talleres_count }} talleres / {{ $congreso->conferencias_count }} conferencias</p>
+        </div>
+        @if ($congreso->dictamen === 'aceptada')
+            <a href="{{ route('docente.congresos.activities', $congreso) }}" class="btn btn-outline-primary w-100 mt-3">Gestionar actividades</a>
+        @else
+            <button type="button" class="btn btn-outline-primary w-100 mt-3" data-congress-followup="congreso-details-{{ $congreso->id }}"
+                    aria-expanded="false" aria-haspopup="dialog">Ver estado de solicitud</button>
+        @endif
+        <div hidden id="congreso-details-{{ $congreso->id }}">
+            <div>{{ $slot }}</div>
+        </div>
+    </div>
+</article>
