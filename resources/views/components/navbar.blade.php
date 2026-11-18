@@ -40,7 +40,9 @@
               </svg>
               Mi perfil</a>
             @if (auth()->user()->rol === 'administrador')
-              <a class="dropdown-item" href="{{ route('administracion.congresos.index') }}">Revisar congresos</a>
+              <a class="dropdown-item" href="{{ route('administracion.congresos.index') }}">
+                Revisar congresos
+              </a>
             @endif
             <div class="dropdown-divider"></div>
             <a class="dropdown-item" href="{{ route('settings') }}">

@@ -18,20 +18,54 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class RevisionCongresoController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
+        $busqueda = $request->query('buscar', '');
+        $busqueda = is_string($busqueda) ? mb_substr(trim($busqueda), 0, 120) : '';
+        $estado = $request->query('estado', '');
+        $estado = in_array($estado, ['pendiente', 'rechazada', 'aceptada'], true) ? $estado : '';
+
         return view('administracion.congresos.index', [
+            'busqueda' => $busqueda,
+            'estado' => $estado,
             'congresos' => Congreso::query()
                 ->whereNotNull('solicitante_id')
+                ->when($estado === 'pendiente', fn ($query) => $query->whereNull('dictamen'))
+                ->when(in_array($estado, ['rechazada', 'aceptada'], true), fn ($query) => $query->where('dictamen', $estado))
+                ->when($busqueda !== '', function ($query) use ($busqueda) {
+                    $patron = '%'.$busqueda.'%';
+
+                    $query->where(function ($query) use ($busqueda, $patron) {
+                        $query->where('nombre', 'like', $patron)
+                            ->orWhere('siglas', 'like', $patron)
+                            ->orWhereHas('solicitante', function ($query) use ($busqueda) {
+                                foreach (preg_split('/\s+/', $busqueda, -1, PREG_SPLIT_NO_EMPTY) as $palabra) {
+                                    $query->where(function ($query) use ($palabra) {
+                                        $query->where('nombres', 'like', '%'.$palabra.'%')
+                                            ->orWhere('apellidos', 'like', '%'.$palabra.'%');
+                                    });
+                                }
+                            });
+                    });
+                })
                 ->with([
                     'solicitante.carrera',
                     'programas',
                     'propuestas.usuario',
                     'propuestas.evaluador.usuario',
-                    'propuestas.comentarios',
                 ])
                 ->orderByRaw('CASE WHEN dictamen IS NULL THEN 0 ELSE 1 END')
                 ->orderByDesc('solicitada_en')
+                ->orderByDesc('id')
+                ->paginate(6, ['*'], 'congresos_page')
+                ->withQueryString()
+                ->fragment('solicitudes-congresos'),
+            'propuestasHistorial' => Propuesta::query()
+                ->whereHas('congreso', fn ($query) => $query->whereNotNull('solicitante_id'))
+                ->whereNotNull('extenso_url')
+                ->where('extenso_url', '<>', '')
+                ->where('resumen_estado', 'Aceptado')
+                ->with(['congreso', 'usuario', 'evaluador.usuario', 'comentarios'])
                 ->get(),
             'docentes' => Usuario::query()
                 ->where('rol', 'docente')
