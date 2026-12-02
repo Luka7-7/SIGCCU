@@ -41,5 +41,5 @@
         <x-pagination :paginator="$actividades" label="Paginación de actividades" />
 
     </div>
-    <x-modals.create-activity :congreso="$congreso" />
+    <x-modals.create-activity :congreso="$congreso" :propuestas="$propuestas" />
 </x-layout.main>

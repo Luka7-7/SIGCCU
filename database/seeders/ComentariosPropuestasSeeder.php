@@ -27,7 +27,7 @@ class ComentariosPropuestasSeeder extends Seeder
             ],
             [
                 'Id' => 4,
-                'Comentario' => 'El documento ha sido recibido y se encuentra en espera de asignación de evaluadores pares.',
+                'Comentario' => 'El documento ha sido recibido y está pendiente de revisión.',
                 'propuestas_id' => 4,
             ],
             [

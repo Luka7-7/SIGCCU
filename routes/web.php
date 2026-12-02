@@ -7,7 +7,6 @@ use App\Http\Controllers\PerfilController;
 use App\Http\Controllers\DocenteController;
 use App\Http\Controllers\DescargasCongresoController;
 use App\Http\Controllers\InscripcionCongresoController;
-use App\Http\Controllers\Administracion\RevisionCongresoController;
 
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
@@ -22,8 +21,6 @@ Route::middleware('auth')->group(function () {
             ->name('congresos.inscripcion.store');
         Route::get('/congresos/{congreso}/constancia', [DescargasCongresoController::class, 'constancia'])
             ->name('congresos.constancia');
-        Route::post('/congresos/{congreso}/organizador', [InscripcionCongresoController::class, 'applyAsOrganizer'])
-            ->name('congresos.organizador.store');
     });
 
     Route::get('/profile', fn() => request()->user()->rol === 'docente'
@@ -32,39 +29,12 @@ Route::middleware('auth')->group(function () {
 
     Route::middleware('docente')->prefix('docente')->name('docente.')->group(function () {
         Route::get('/dashboard', [DocenteController::class, 'index'])->name('dashboard');
-        Route::post('/congresos', [DocenteController::class, 'store'])->name('congresos.store');
         Route::get('/congresos/{congreso}/actividades', [DocenteController::class, 'activities'])
             ->name('congresos.activities');
         Route::get('/congresos/{congreso}/bitacora', [DescargasCongresoController::class, 'bitacora'])
             ->name('congresos.bitacora');
         Route::post('/congresos/{congreso}/actividades', [DocenteController::class, 'storeActivity'])
             ->name('congresos.activities.store');
-        Route::patch('/congresos/{congreso}/organizador/{usuario}/aceptar', [DocenteController::class, 'acceptOrganizer'])
-            ->name('congresos.organizador.accept');
-        Route::patch('/propuestas/{propuesta}/aceptar', [DocenteController::class, 'acceptProposal'])
-            ->name('propuestas.accept');
-        Route::get('/propuestas/{propuesta}/pdf', [DocenteController::class, 'viewProposal'])
-            ->name('propuestas.pdf');
-        Route::get('/propuestas/{propuesta}/extenso', [DocenteController::class, 'viewExtendedProposal'])
-            ->name('propuestas.extenso');
-        Route::post('/propuestas/{propuesta}/extenso', [DocenteController::class, 'storeExtendedProposal'])
-            ->name('propuestas.extenso.store');
-        Route::post('/propuestas/{propuesta}/comentarios', [DocenteController::class, 'storeComment'])
-            ->name('propuestas.comments.store');
-    });
-
-    Route::middleware('administrador')->prefix('administracion')->name('administracion.')->group(function () {
-        Route::get('/congresos', [RevisionCongresoController::class, 'index'])->name('congresos.index');
-        Route::get('/congresos/{congreso}/solicitud', [RevisionCongresoController::class, 'downloadSolicitud'])
-            ->name('congresos.solicitud');
-        Route::get('/congresos/propuestas/{propuesta}', [RevisionCongresoController::class, 'downloadPropuesta'])
-            ->name('congresos.propuesta');
-        Route::get('/congresos/propuestas/{propuesta}/extenso', [RevisionCongresoController::class, 'downloadExtenso'])
-            ->name('congresos.propuesta.extenso');
-        Route::patch('/congresos/{congreso}', [RevisionCongresoController::class, 'update'])
-            ->name('congresos.update');
-        Route::patch('/propuestas/{propuesta}/evaluador', [RevisionCongresoController::class, 'assignEvaluator'])
-            ->name('propuestas.assign-evaluator');
     });
 
     // Rutas de vista

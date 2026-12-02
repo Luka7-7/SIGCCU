@@ -3,8 +3,8 @@
 namespace Database\Seeders;
 
 use App\Http\Controllers\PerfilController;
-use App\Models\Carrera;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 
 class CarrerasSeeder extends Seeder
 {
@@ -42,9 +42,33 @@ class CarrerasSeeder extends Seeder
             ];
         }
 
+        $nextId = ((int) DB::table('Carrera')->max('id')) + 1;
+
         foreach ($catalogo as $carrera) {
-            Carrera::query()->firstOrCreate($carrera);
+            $carrera['nombre_carrera'] = mb_substr($carrera['nombre_carrera'], 0, 90);
+            $carrera['unidad_academica'] = $this->unidadCompatible($carrera['unidad_academica']);
+
+            $exists = DB::table('Carrera')
+                ->where($carrera)
+                ->exists();
+
+            if ($exists) {
+                continue;
+            }
+
+            DB::table('Carrera')->insert(['id' => $nextId++] + $carrera);
         }
+    }
+
+    private function unidadCompatible(string $unidad): string
+    {
+        return match ($unidad) {
+            'Unidad Académica de Ciencias Básicas e Ingenierías' => 'Unidad Académica de Ciencias Básicas e Ing.',
+            'Unidad Académica de Ciencias Químico, Biológicas y Farmacéuticas' => 'U.A. Ciencias Químico-Bio. y Farmacéuticas',
+            'Unidad Académica de Contaduría y Administración' => 'Unidad Académica de Contaduría y Admón.',
+            'Unidad Académica de Medicina Veterinaria y Zootecnia' => 'Unidad Académica de Medicina Vet. y Zootecnia',
+            default => mb_substr($unidad, 0, 45),
+        };
     }
 
     private function areaDe(string $programa): string

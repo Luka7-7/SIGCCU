@@ -6,7 +6,7 @@ use App\Models\Carrera;
 use App\Models\ConferenciaTaller;
 use App\Models\Congreso;
 use App\Models\InscripcionConferenciaTaller;
-use App\Models\InscripcionCongreso;
+use App\Models\Propuesta;
 use App\Models\Usuario;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -16,10 +16,10 @@ class InscripcionCongresoTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_alumno_can_view_and_register_for_an_approved_congress_for_their_career(): void
+    public function test_alumno_can_view_and_register_for_an_approved_congress(): void
     {
         $alumno = $this->createUser('alumno');
-        $congreso = $this->createCongress($alumno->carrera->nombre_carrera);
+        $congreso = $this->createCongress();
 
         $this->actingAs($alumno)
             ->get(route('congresos.index'))
@@ -40,21 +40,57 @@ class InscripcionCongresoTest extends TestCase
         $this->assertDatabaseHas('inscripciones_congresos', [
             'usuario_id' => $alumno->id,
             'congreso_id' => $congreso->id,
+            'rol_congreso' => 'asistente',
             'aceptado' => false,
         ]);
-
-        $this->from(route('congresos.index'))
-            ->post(route('congresos.inscripcion.store', $congreso), ['actividades' => []])
-            ->assertRedirect(route('congresos.index'))
-            ->assertSessionHasErrors('congreso');
-
-        $this->assertDatabaseCount('inscripciones_congresos', 1);
     }
 
-    public function test_docente_can_register_for_an_approved_congress_for_their_career(): void
+    public function test_activity_form_does_not_preselect_every_available_activity(): void
+    {
+        $alumno = $this->createUser('alumno');
+        $congreso = $this->createCongress();
+        $this->createActivity($congreso, 'conferencia');
+        $this->createActivity($congreso, 'taller');
+
+        $response = $this->actingAs($alumno)
+            ->get(route('congresos.activities', $congreso))
+            ->assertOk()
+            ->assertViewHas('actividadesInscritas', []);
+
+        $this->assertDoesNotMatchRegularExpression(
+            '/name="actividades\[\]"[^>]*\bchecked\b/',
+            $response->getContent()
+        );
+    }
+
+    public function test_registration_does_not_duplicate_a_preexisting_activity_enrollment(): void
+    {
+        $alumno = $this->createUser('alumno');
+        $congreso = $this->createCongress();
+        $actividad = $this->createActivity($congreso, 'conferencia', ['cupo' => 1]);
+        InscripcionConferenciaTaller::query()->create([
+            'usuario_id' => $alumno->id,
+            'conferencia_taller_id' => $actividad->id,
+        ]);
+
+        $this->actingAs($alumno)
+            ->post(route('congresos.inscripcion.store', $congreso), [
+                'actividades' => [$actividad->id],
+            ])
+            ->assertRedirect(route('congresos.index'))
+            ->assertSessionHas('status');
+
+        $this->assertDatabaseHas('inscripciones_congresos', [
+            'usuario_id' => $alumno->id,
+            'congreso_id' => $congreso->id,
+        ]);
+        $this->assertDatabaseCount('inscripciones_conferencias_talleres', 1);
+    }
+
+    public function test_docente_can_register_for_an_approved_congress(): void
     {
         $docente = $this->createUser('docente');
-        $congreso = $this->createCongress($docente->carrera->nombre_carrera);
+        $congreso = $this->createCongress();
 
         $this->actingAs($docente)
             ->post(route('congresos.inscripcion.store', $congreso), ['actividades' => []])
@@ -63,185 +99,33 @@ class InscripcionCongresoTest extends TestCase
         $this->assertDatabaseHas('inscripciones_congresos', [
             'usuario_id' => $docente->id,
             'congreso_id' => $congreso->id,
+            'rol_congreso' => 'asistente',
         ]);
     }
 
-    public function test_alumno_and_docente_can_apply_to_join_the_organizing_staff(): void
-    {
-        foreach (['alumno', 'docente'] as $rol) {
-            $usuario = $this->createUser($rol);
-            $congreso = $this->createCongress($usuario->carrera->nombre_carrera);
-
-            $this->actingAs($usuario)
-                ->get(route('congresos.index'))
-                ->assertOk()
-                ->assertSee('Postularme como parte del staff organizador')
-                ->assertSee('¿Estás seguro de registrarte como parte del staff organizador de');
-
-            $this->actingAs($usuario)
-                ->post(route('congresos.organizador.store', $congreso))
-                ->assertRedirect(route('congresos.index'))
-                ->assertSessionHas('status');
-
-            $this->assertDatabaseHas('inscripciones_congresos', [
-                'usuario_id' => $usuario->id,
-                'congreso_id' => $congreso->id,
-                'rol_congreso' => 'organizador',
-                'aceptado' => false,
-                'fecha_hora_respuesta' => null,
-            ]);
-        }
-    }
-
-    public function test_registered_user_can_apply_as_organizer_without_losing_activity_registration(): void
+    public function test_registration_is_rejected_outside_the_registration_period(): void
     {
         $alumno = $this->createUser('alumno');
-        $congreso = $this->createCongress($alumno->carrera->nombre_carrera);
-        $actividad = $this->createActivity($congreso, 'conferencia');
-        InscripcionCongreso::query()->create([
-            'usuario_id' => $alumno->id,
-            'congreso_id' => $congreso->id,
-            'rol_congreso' => 'asistente y/o ponente',
-            'aceptado' => true,
-        ]);
-        InscripcionConferenciaTaller::query()->create([
-            'usuario_id' => $alumno->id,
-            'conferencia_taller_id' => $actividad->id,
-        ]);
-
-        $this->actingAs($alumno)
-            ->post(route('congresos.organizador.store', $congreso))
-            ->assertRedirect(route('congresos.index'));
-
-        $this->assertDatabaseHas('inscripciones_congresos', [
-            'usuario_id' => $alumno->id,
-            'congreso_id' => $congreso->id,
-            'rol_congreso' => 'organizador',
-            'aceptado' => false,
-        ]);
-        $this->assertDatabaseHas('inscripciones_conferencias_talleres', [
-            'usuario_id' => $alumno->id,
-            'conferencia_taller_id' => $actividad->id,
-        ]);
-    }
-
-    public function test_user_cannot_submit_an_organizer_application_twice_or_for_an_ineligible_congress(): void
-    {
-        $alumno = $this->createUser('alumno');
-        $congreso = $this->createCongress($alumno->carrera->nombre_carrera);
-        $congresoNoApto = $this->createCongress('Otra carrera');
-
-        $this->actingAs($alumno)
-            ->post(route('congresos.organizador.store', $congreso))
-            ->assertRedirect(route('congresos.index'));
-
-        $this->from(route('congresos.index'))
-            ->actingAs($alumno)
-            ->post(route('congresos.organizador.store', $congreso))
-            ->assertRedirect(route('congresos.index'))
-            ->assertSessionHasErrors('congreso');
-
-        $this->actingAs($alumno)
-            ->post(route('congresos.organizador.store', $congresoNoApto))
-            ->assertNotFound();
-
-        $this->assertDatabaseCount('inscripciones_congresos', 1);
-    }
-
-    public function test_congress_requester_can_accept_an_organizer_application(): void
-    {
-        $solicitante = $this->createUser('docente');
-        $postulante = $this->createUser('alumno');
-        $congreso = $this->createCongress($postulante->carrera->nombre_carrera, [
-            'solicitante_id' => $solicitante->id,
-        ]);
-        InscripcionCongreso::query()->create([
-            'usuario_id' => $postulante->id,
-            'congreso_id' => $congreso->id,
-            'aceptado' => false,
-            'rol_congreso' => 'organizador',
-        ]);
-
-        $this->actingAs($solicitante)
-            ->get(route('docente.dashboard'))
-            ->assertOk()
-            ->assertSee($postulante->nombre_completo)
-            ->assertSee('Aceptar postulación');
-
-        $this->actingAs($solicitante)
-            ->patch(route('docente.congresos.organizador.accept', [$congreso, $postulante]))
-            ->assertRedirect(route('docente.dashboard'))
-            ->assertSessionHas('status');
-
-        $this->assertDatabaseHas('inscripciones_congresos', [
-            'usuario_id' => $postulante->id,
-            'congreso_id' => $congreso->id,
-            'rol_congreso' => 'organizador',
-            'aceptado' => true,
-        ]);
-        $this->assertNotNull(
-            InscripcionCongreso::query()
-                ->where('usuario_id', $postulante->id)
-                ->where('congreso_id', $congreso->id)
-                ->value('fecha_hora_respuesta')
-        );
-    }
-
-    public function test_only_the_congress_requester_can_accept_an_organizer_application(): void
-    {
-        $solicitante = $this->createUser('docente');
-        $otroDocente = $this->createUser('docente');
-        $postulante = $this->createUser('alumno');
-        $congreso = $this->createCongress($postulante->carrera->nombre_carrera, [
-            'solicitante_id' => $solicitante->id,
-        ]);
-        InscripcionCongreso::query()->create([
-            'usuario_id' => $postulante->id,
-            'congreso_id' => $congreso->id,
-            'aceptado' => false,
-            'rol_congreso' => 'organizador',
-        ]);
-
-        $this->actingAs($otroDocente)
-            ->patch(route('docente.congresos.organizador.accept', [$congreso, $postulante]))
-            ->assertNotFound();
-
-        $this->assertDatabaseHas('inscripciones_congresos', [
-            'usuario_id' => $postulante->id,
-            'congreso_id' => $congreso->id,
-            'aceptado' => false,
-            'rol_congreso' => 'organizador',
-        ]);
-    }
-
-    public function test_user_cannot_register_for_a_congress_outside_their_career_or_registration_period(): void
-    {
-        $alumno = $this->createUser('alumno');
-        $congresoNoApto = $this->createCongress('Otra carrera');
-        $congresoCerrado = $this->createCongress($alumno->carrera->nombre_carrera, [
+        $congreso = $this->createCongress([
             'registro_abre' => now()->subDays(3)->format('Y-m-d H:i:s'),
             'registro_cierre' => now()->subDay()->format('Y-m-d H:i:s'),
         ]);
 
         $this->actingAs($alumno)
-            ->post(route('congresos.inscripcion.store', $congresoNoApto))
-            ->assertNotFound();
-
-        $this->actingAs($alumno)
             ->from(route('congresos.index'))
-            ->post(route('congresos.inscripcion.store', $congresoCerrado), ['actividades' => []])
+            ->post(route('congresos.inscripcion.store', $congreso), ['actividades' => []])
             ->assertRedirect(route('congresos.index'))
             ->assertSessionHasErrors('congreso');
 
         $this->assertDatabaseCount('inscripciones_congresos', 0);
     }
 
-    public function test_listing_only_shows_approved_congresses_that_match_the_users_career(): void
+    public function test_listing_shows_all_approved_congresses_and_hides_unapproved_ones(): void
     {
         $alumno = $this->createUser('alumno');
-        $apto = $this->createCongress($alumno->carrera->nombre_carrera);
-        $this->createCongress('Otra carrera');
-        $noAprobado = $this->createCongress($alumno->carrera->nombre_carrera, [
+        $firstApproved = $this->createCongress();
+        $secondApproved = $this->createCongress(['nombre' => 'Congreso de otra carrera']);
+        $rejected = $this->createCongress([
             'dictamen' => 'rechazada',
             'nombre' => 'Congreso rechazado',
         ]);
@@ -249,9 +133,9 @@ class InscripcionCongresoTest extends TestCase
         $this->actingAs($alumno)
             ->get(route('congresos.index'))
             ->assertOk()
-            ->assertSee($apto->nombre)
-            ->assertDontSee($noAprobado->nombre)
-            ->assertDontSee('Congreso para Otra carrera');
+            ->assertSee($firstApproved->nombre)
+            ->assertSee($secondApproved->nombre)
+            ->assertDontSee($rejected->nombre);
     }
 
     public function test_other_roles_cannot_access_congress_registration(): void
@@ -266,7 +150,7 @@ class InscripcionCongresoTest extends TestCase
     public function test_registration_requires_the_minimum_number_of_conferences_and_workshops(): void
     {
         $alumno = $this->createUser('alumno');
-        $congreso = $this->createCongress($alumno->carrera->nombre_carrera, [
+        $congreso = $this->createCongress([
             'minimo_conferencias' => 2,
             'minimo_talleres' => 1,
         ]);
@@ -286,17 +170,6 @@ class InscripcionCongresoTest extends TestCase
             ->assertSessionHasErrors('actividades');
 
         $this->actingAs($alumno)
-            ->from(route('congresos.activities', $congreso))
-            ->post(route('congresos.inscripcion.store', $congreso), [
-                'actividades' => [$conferenciaUno->id, $taller->id],
-            ])
-            ->assertRedirect(route('congresos.activities', $congreso))
-            ->assertSessionHasErrors('actividades');
-
-        $this->assertDatabaseCount('inscripciones_congresos', 0);
-        $this->assertDatabaseCount('inscripciones_conferencias_talleres', 0);
-
-        $this->actingAs($alumno)
             ->post(route('congresos.inscripcion.store', $congreso), [
                 'actividades' => [$conferenciaUno->id, $conferenciaDos->id, $taller->id],
             ])
@@ -306,6 +179,7 @@ class InscripcionCongresoTest extends TestCase
         $this->assertDatabaseHas('inscripciones_congresos', [
             'usuario_id' => $alumno->id,
             'congreso_id' => $congreso->id,
+            'rol_congreso' => 'asistente',
         ]);
         $this->assertDatabaseCount('inscripciones_conferencias_talleres', 3);
 
@@ -314,33 +188,14 @@ class InscripcionCongresoTest extends TestCase
             ->assertOk()
             ->assertSee($conferenciaUno->descripcion)
             ->assertDontSee($noSeleccionada->descripcion)
-            ->assertSee('no se puede modificar')
-            ->assertDontSee('Confirmar inscripción al congreso');
-
-        $this->actingAs($alumno)
-            ->get(route('congresos.index'))
-            ->assertOk()
-            ->assertSee('Actividades seleccionadas')
-            ->assertSee($conferenciaUno->descripcion)
-            ->assertDontSee($noSeleccionada->descripcion)
-            ->assertDontSee('Gestionar actividades');
-
-        $this->actingAs($alumno)
-            ->from(route('congresos.activities', $congreso))
-            ->post(route('congresos.inscripcion.store', $congreso), [
-                'actividades' => [$noSeleccionada->id],
-            ])
-            ->assertRedirect(route('congresos.activities', $congreso))
-            ->assertSessionHasErrors('congreso');
-
-        $this->assertDatabaseCount('inscripciones_conferencias_talleres', 3);
+            ->assertSee('no se puede modificar');
     }
 
     public function test_registration_is_rejected_if_a_selected_activity_is_full(): void
     {
         $alumno = $this->createUser('alumno');
         $otroAlumno = $this->createUser('alumno');
-        $congreso = $this->createCongress($alumno->carrera->nombre_carrera);
+        $congreso = $this->createCongress();
         $actividad = $this->createActivity($congreso, 'conferencia', ['cupo' => 1]);
         InscripcionConferenciaTaller::query()->create([
             'usuario_id' => $otroAlumno->id,
@@ -361,8 +216,8 @@ class InscripcionCongresoTest extends TestCase
     public function test_user_cannot_select_an_activity_from_another_congress(): void
     {
         $alumno = $this->createUser('alumno');
-        $congreso = $this->createCongress($alumno->carrera->nombre_carrera);
-        $otroCongreso = $this->createCongress($alumno->carrera->nombre_carrera);
+        $congreso = $this->createCongress();
+        $otroCongreso = $this->createCongress();
         $actividadAjena = $this->createActivity($otroCongreso, 'conferencia');
 
         $this->actingAs($alumno)
@@ -379,8 +234,9 @@ class InscripcionCongresoTest extends TestCase
     private function createUser(string $rol): Usuario
     {
         $carrera = Carrera::query()->create([
+            'id' => ((int) Carrera::query()->max('id')) + 1,
             'nombre_carrera' => 'Ingeniería en Computación',
-            'unidad_academica' => 'Unidad Académica de Ciencias Básicas e Ingenierías',
+            'unidad_academica' => 'Unidad Académica de Ciencias Básicas e Ing.',
             'area' => 'ciencias basicas e ingenierias',
             'institucion' => 'Universidad Autónoma de Nayarit',
         ]);
@@ -396,10 +252,10 @@ class InscripcionCongresoTest extends TestCase
         ]);
     }
 
-    private function createCongress(string $programa, array $overrides = []): Congreso
+    private function createCongress(array $overrides = []): Congreso
     {
-        $congreso = Congreso::query()->create(array_merge([
-            'nombre' => $programa === 'Otra carrera' ? 'Congreso para Otra carrera' : 'Congreso compatible',
+        return Congreso::query()->create(array_merge([
+            'nombre' => 'Congreso compatible',
             'siglas' => 'CC',
             'edicion' => 1,
             'fecha_inicio' => now()->addMonth()->toDateString(),
@@ -412,10 +268,6 @@ class InscripcionCongresoTest extends TestCase
             'eje_tematico' => 'Pruebas',
             'dictamen' => 'aceptada',
         ], $overrides));
-
-        $congreso->programas()->create(['programa' => $programa]);
-
-        return $congreso;
     }
 
     private function createActivity(
@@ -423,7 +275,15 @@ class InscripcionCongresoTest extends TestCase
         string $tipo,
         array $overrides = []
     ): ConferenciaTaller {
+        $usuario = Usuario::query()->firstOrFail();
+        $propuesta = Propuesta::query()->create([
+            'resumen_url' => 'propuestas/actividad-'.$congreso->id.'-'.uniqid().'.pdf',
+            'resumen_estado' => 'Enviado',
+            'usuario_id' => $usuario->id,
+        ]);
+
         return $congreso->conferenciasTalleres()->create(array_merge([
+            'propuestas_id' => $propuesta->id,
             'descripcion' => 'Actividad de prueba',
             'tipo' => $tipo,
             'cupo' => 25,

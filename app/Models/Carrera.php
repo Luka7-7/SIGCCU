@@ -8,9 +8,13 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Carrera extends Model
 {
     protected $table = 'Carrera';
+
     public $timestamps = false;
 
+    public $incrementing = false;
+
     protected $fillable = [
+        'id',
         'nombre_carrera',
         'unidad_academica',
         'area',

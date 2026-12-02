@@ -14,13 +14,12 @@ class DatabaseSeeder extends Seeder
             CongresosSeeder::class,
             SedesSeeder::class,
             CongresosSedesSeeder::class,
+            PropuestasSeeder::class,
             ConferenciasTalleresSeeder::class,
             InscripcionesCongresosSeeder::class,
             InscripcionesConferenciasTalleresSeeder::class,
             AsistenciasSeeder::class,
             ConstanciasSeeder::class,
-            EvaluadoresSeeder::class,
-            PropuestasSeeder::class,
             ComentariosPropuestasSeeder::class,
         ]);
     }

@@ -91,6 +91,7 @@ class RegisterAcademicOptionsTest extends TestCase
     private function createCarrera(string $programa, string $unidad, string $area): Carrera
     {
         return Carrera::create([
+            'id' => ((int) Carrera::query()->max('id')) + 1,
             'nombre_carrera' => $programa,
             'unidad_academica' => $unidad,
             'area' => $area,

@@ -16,32 +16,13 @@ class Propuesta extends Model
         'extenso_url',
         'resumen_estado',
         'usuario_id',
-        'congreso_id',
-        'evaluador_id',
-        'evaluador_aceptado',
         'propuestascol',
-    ];
-
-    protected $casts = [
-        'evaluador_aceptado' => 'boolean',
     ];
 
     // Usuario que envió la propuesta
     public function usuario(): BelongsTo
     {
         return $this->belongsTo(Usuario::class, 'usuario_id');
-    }
-
-    // Congreso al que pertenece la propuesta
-    public function congreso(): BelongsTo
-    {
-        return $this->belongsTo(Congreso::class, 'congreso_id');
-    }
-
-    // Evaluador asignado a esta propuesta (puede ser null)
-    public function evaluador(): BelongsTo
-    {
-        return $this->belongsTo(Evaluador::class, 'evaluador_id');
     }
 
     // Comentarios de revisión de esta propuesta

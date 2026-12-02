@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Carrera;
 use App\Models\Congreso;
+use App\Models\Propuesta;
 use App\Models\Usuario;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -14,12 +15,14 @@ class ActivityManagementTest extends TestCase
     use RefreshDatabase;
 
     private Congreso $congreso;
+    private Propuesta $propuesta;
 
     protected function setUp(): void
     {
         parent::setUp();
 
         $carrera = Carrera::create([
+            'id' => 1,
             'nombre_carrera' => 'Ingeniería en Computación',
             'unidad_academica' => 'Ciencias e Ingenierías',
             'area' => 'ciencias basicas e ingenierias',
@@ -47,7 +50,11 @@ class ActivityManagementTest extends TestCase
             'minimo_conferencias' => 0,
             'eje_tematico' => 'Innovación',
             'dictamen' => 'aceptada',
-            'solicitante_id' => $docente->id,
+        ]);
+        $this->propuesta = Propuesta::create([
+            'resumen_url' => 'propuestas/actividad.pdf',
+            'resumen_estado' => 'Enviado',
+            'usuario_id' => $docente->id,
         ]);
         $this->actingAs($docente);
     }
@@ -109,6 +116,7 @@ class ActivityManagementTest extends TestCase
             'fecha' => '2027-03-11',
             'hora_inicio' => '11:00',
             'hora_fin' => '10:00',
+            'propuestas_id' => $this->propuesta->id,
         ])->assertRedirect($url)->assertSessionHasErrors(['cupo', 'hora_fin']);
 
         $this->get($url)
@@ -132,6 +140,7 @@ class ActivityManagementTest extends TestCase
             'fecha' => '2027-03-11',
             'hora_inicio' => '09:00',
             'hora_fin' => '10:00',
+            'propuestas_id' => $this->propuesta->id,
         ], $overrides));
     }
 }

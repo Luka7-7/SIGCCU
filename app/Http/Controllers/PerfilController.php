@@ -231,13 +231,6 @@ class PerfilController extends Controller
             ->select('c.nombre', 'c.siglas', 'c.edicion', 'ic.aceptado', 'ic.rol_congreso', 'ic.fecha_hora_inscripcion')
             ->get();
 
-        $propuestas = DB::table('propuestas as p')
-            ->join('congresos as c', 'c.id', '=', 'p.congreso_id')
-            ->where('p.usuario_id', $usuario->id)
-            ->orderByDesc('p.id')
-            ->select('p.id', 'p.resumen_estado', 'c.siglas', 'c.edicion')
-            ->get();
-
         $totalConstancias = DB::table('constancias')
             ->where('usuario_id', $usuario->id)
             ->count();
@@ -245,7 +238,6 @@ class PerfilController extends Controller
         return view('user.settings.personal', [
             'usuario'          => $usuario,
             'inscripciones'    => $inscripciones,
-            'propuestas'       => $propuestas,
             'totalConstancias' => $totalConstancias,
             'areas'            => $opcionesAcademicas['areas'],
             'unidades'         => $opcionesAcademicas['unidades'],

@@ -10,6 +10,7 @@ class ComentarioPropuesta extends Model
     protected $table = 'Comentarios_propuestas';
     protected $primaryKey = 'Id';
     public $timestamps = false;
+    public $incrementing = false;
 
     protected $fillable = [
         'Comentario',

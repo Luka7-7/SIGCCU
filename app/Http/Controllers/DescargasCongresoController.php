@@ -44,7 +44,7 @@ class DescargasCongresoController extends Controller
         BitacoraCongresoExcel $excel
     ): Response {
         abort_unless(
-            $congreso->solicitante_id === $request->user()->id
+            $request->user()->rol === 'docente'
                 && $congreso->dictamen === 'aceptada',
             404
         );

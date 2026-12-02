@@ -39,11 +39,6 @@
                 <path d="M6.168 18.849a4 4 0 0 1 3.832 -2.849h4a4 4 0 0 1 3.834 2.855" />
               </svg>
               Mi perfil</a>
-            @if (auth()->user()->rol === 'administrador')
-              <a class="dropdown-item" href="{{ route('administracion.congresos.index') }}">
-                Revisar congresos
-              </a>
-            @endif
             <div class="dropdown-divider"></div>
             <a class="dropdown-item" href="{{ route('settings') }}">
               <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"
@@ -88,7 +83,7 @@
               <ul class="navbar-nav">
                 <li class="nav-item">
                   <a class="nav-link"
-                    href="{{ auth()->user()->rol === 'administrador' ? route('administracion.congresos.index') : (auth()->user()->rol === 'docente' ? route('docente.dashboard') : route('profile')) }}"
+                    href="{{ auth()->user()->rol === 'docente' ? route('docente.dashboard') : route('profile') }}"
                     role="button" aria-haspopup="true" aria-expanded="false">
                     <span class="nav-link-icon"><!-- Download SVG icon from http://tabler.io/icons/icon/home -->
                       <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"
@@ -106,7 +101,7 @@
 
                 <li class="nav-item {{ request()->routeIs('docente.dashboard') ? 'active' : '' }}">
                   <a class="nav-link"
-                    href="{{ auth()->user()->rol === 'administrador' ? route('administracion.congresos.index') : (auth()->user()->rol === 'docente' ? route('docente.dashboard') : route('profile')) }}"
+                    href="{{ auth()->user()->rol === 'docente' ? route('docente.dashboard') : route('profile') }}"
                     role="button" aria-haspopup="true" aria-expanded="false">
                     <span class="nav-link-icon">
                       <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"
@@ -123,7 +118,7 @@
                         <path d="M16 14l0 3" />
                       </svg>
                     </span>
-                    <span class="nav-link-title">Mis Congresos</span>
+                    <span class="nav-link-title">{{ auth()->user()->rol === 'docente' ? 'Mis propuestas' : 'Mi perfil' }}</span>
                   </a>
                 </li>
                 @if (in_array(auth()->user()->rol, ['alumno', 'docente'], true))

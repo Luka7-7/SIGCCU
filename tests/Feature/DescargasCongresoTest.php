@@ -8,6 +8,7 @@ use App\Models\ConferenciaTaller;
 use App\Models\Congreso;
 use App\Models\InscripcionConferenciaTaller;
 use App\Models\InscripcionCongreso;
+use App\Models\Propuesta;
 use App\Models\Usuario;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
@@ -17,6 +18,8 @@ use Tests\TestCase;
 class DescargasCongresoTest extends TestCase
 {
     use RefreshDatabase;
+
+    private Propuesta $propuesta;
 
     public function test_alumnos_y_docentes_con_asistencia_pueden_descargar_su_constancia(): void
     {
@@ -63,7 +66,7 @@ class DescargasCongresoTest extends TestCase
             ->assertNotFound();
     }
 
-    public function test_only_the_congress_requester_can_download_the_attendance_log(): void
+    public function test_docentes_can_download_the_attendance_log_for_an_accepted_congress(): void
     {
         $organizador = $this->createUser('docente');
         $otroDocente = $this->createUser('docente');
@@ -78,11 +81,11 @@ class DescargasCongresoTest extends TestCase
         $this->actingAs($organizador)
             ->get(route('docente.congresos.activities', $congreso))
             ->assertOk()
-            ->assertSee('Descargar bitácora de asistencias (Excel)');
+            ->assertSee('Descargar bitácora');
 
         $this->actingAs($otroDocente)
             ->get(route('docente.congresos.bitacora', $congreso))
-            ->assertNotFound();
+            ->assertOk();
 
         $response = $this->actingAs($organizador)
             ->get(route('docente.congresos.bitacora', $congreso));
@@ -104,8 +107,9 @@ class DescargasCongresoTest extends TestCase
     private function createUser(string $rol): Usuario
     {
         $carrera = Carrera::query()->create([
+            'id' => ((int) Carrera::query()->max('id')) + 1,
             'nombre_carrera' => 'Ingeniería en Computación',
-            'unidad_academica' => 'Unidad Académica de Ciencias Básicas e Ingenierías',
+            'unidad_academica' => 'Unidad Académica de Ciencias Básicas e Ing.',
             'area' => 'ciencias basicas e ingenierias',
             'institucion' => 'Universidad Autónoma de Nayarit',
         ]);
@@ -137,9 +141,12 @@ class DescargasCongresoTest extends TestCase
             'minimo_conferencias' => 0,
             'eje_tematico' => 'Pruebas',
             'dictamen' => 'aceptada',
-            'solicitante_id' => $organizador->id,
         ]);
-        $congreso->programas()->create(['programa' => 'Ingeniería en Computación']);
+        $this->propuesta = Propuesta::query()->create([
+            'resumen_url' => 'propuestas/resumen-'.$organizador->id.'.pdf',
+            'resumen_estado' => 'Enviado',
+            'usuario_id' => $organizador->id,
+        ]);
 
         return $congreso;
     }
@@ -154,6 +161,7 @@ class DescargasCongresoTest extends TestCase
             'fecha' => now()->addMonth()->toDateString(),
             'hora_inicio' => '09:00:00',
             'hora_fin' => '10:00:00',
+            'propuestas_id' => $this->propuesta->id,
         ]);
     }
 
@@ -165,7 +173,7 @@ class DescargasCongresoTest extends TestCase
         InscripcionCongreso::query()->create([
             'usuario_id' => $usuario->id,
             'congreso_id' => $congreso->id,
-            'rol_congreso' => 'asistente y/o ponente',
+            'rol_congreso' => 'asistente',
             'aceptado' => true,
         ]);
         InscripcionConferenciaTaller::query()->create([

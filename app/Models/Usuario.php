@@ -5,7 +5,6 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 
 class Usuario extends Authenticatable
@@ -113,21 +112,10 @@ class Usuario extends Authenticatable
         return $this->hasMany(Constancia::class, 'usuario_id');
     }
 
-    // Perfil de evaluador (uno a uno, puede no existir)
-    public function evaluador(): HasOne
-    {
-        return $this->hasOne(Evaluador::class, 'usuario_id');
-    }
-
     // Propuestas enviadas
     public function propuestas(): HasMany
     {
         return $this->hasMany(Propuesta::class, 'usuario_id');
-    }
-
-    public function congresosSolicitados(): HasMany
-    {
-        return $this->hasMany(Congreso::class, 'solicitante_id');
     }
 
     // Nombre completo (accesor de conveniencia)

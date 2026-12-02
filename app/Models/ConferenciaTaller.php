@@ -22,6 +22,7 @@ class ConferenciaTaller extends Model
         'hora_fin',
         'congreso_id',
         'qr_link',
+        'propuestas_id',
     ];
 
     protected $casts = [
@@ -32,6 +33,11 @@ class ConferenciaTaller extends Model
     public function congreso(): BelongsTo
     {
         return $this->belongsTo(Congreso::class, 'congreso_id');
+    }
+
+    public function propuesta(): BelongsTo
+    {
+        return $this->belongsTo(Propuesta::class, 'propuestas_id');
     }
 
     // Inscripciones a esta conferencia/taller
