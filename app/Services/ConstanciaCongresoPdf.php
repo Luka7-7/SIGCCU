@@ -15,7 +15,7 @@ class ConstanciaCongresoPdf
         $content .= "0 0 0 rg\n";
         $content .= $this->drawText('Se otorga la presente constancia a:', 72, 650, 14, 75);
         $content .= $this->drawText($usuario->nombre_completo, 72, 600, 24, 55);
-        $content .= $this->drawText('Por su participación y registro de asistencia en al menos una actividad del congreso:', 72, 535, 12, 88);
+        $content .= $this->drawText('Por cumplir con sus asistencias y completar la evaluación de satisfacción del congreso:', 72, 535, 12, 88);
         $content .= $this->drawText($congreso->nombre, 72, 485, 16, 68);
         $content .= $this->drawText('Edición '.$congreso->edicion, 72, 425, 12, 75);
         $content .= $this->drawText(

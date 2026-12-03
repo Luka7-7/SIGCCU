@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Congreso;
 use App\Models\InscripcionConferenciaTaller;
 use App\Models\Usuario;
+use App\Services\ConstanciaCongresoEligibility;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -14,11 +15,10 @@ use Illuminate\View\View;
 
 class InscripcionCongresoController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, ConstanciaCongresoEligibility $eligibility): View
     {
         $usuario = $request->user();
         $congresos = Congreso::query()
-            ->where('dictamen', 'aceptada')
             ->withCount([
                 'inscripciones as usuario_inscrito' => fn ($inscripciones) => $inscripciones
                     ->where('usuario_id', $usuario->id),
@@ -42,6 +42,16 @@ class InscripcionCongresoController extends Controller
             ])
             ->orderBy('fecha_inicio')
             ->get();
+
+        foreach ($congresos as $congreso) {
+            $puedeCompletarSatisfaccion = $eligibility
+                ->canCompleteSatisfactionForm($usuario, $congreso);
+            $satisfaccionCompletada = $puedeCompletarSatisfaccion
+                && $eligibility->hasCompletedSatisfactionForm($usuario, $congreso);
+            $congreso->puede_completar_satisfaccion = $puedeCompletarSatisfaccion;
+            $congreso->satisfaccion_completada = $satisfaccionCompletada;
+            $congreso->puede_descargar_constancia = $satisfaccionCompletada;
+        }
 
         return view('congresos.inscripciones', compact('congresos', 'usuario'));
     }
@@ -198,6 +208,6 @@ class InscripcionCongresoController extends Controller
 
     private function authorizeEligibleCongress(Usuario $usuario, Congreso $congreso): void
     {
-        abort_unless($congreso->dictamen === 'aceptada', 404);
+        abort_if(! in_array($usuario->rol, ['alumno', 'externo', 'docente'], true), 404);
     }
 }

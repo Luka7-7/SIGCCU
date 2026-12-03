@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Congreso;
 use App\Services\BitacoraCongresoExcel;
+use App\Services\ConstanciaCongresoEligibility;
 use App\Services\ConstanciaCongresoPdf;
 use Illuminate\Database\Query\JoinClause;
 use Illuminate\Http\Request;
@@ -16,19 +17,11 @@ class DescargasCongresoController extends Controller
     public function constancia(
         Request $request,
         Congreso $congreso,
-        ConstanciaCongresoPdf $pdf
+        ConstanciaCongresoPdf $pdf,
+        ConstanciaCongresoEligibility $eligibility
     ): Response {
         $usuario = $request->user();
-        $estaInscrito = $congreso->inscripciones()
-            ->where('usuario_id', $usuario->id)
-            ->exists();
-        $asistio = $congreso->conferenciasTalleres()
-            ->whereHas('asistencias', fn ($query) => $query
-                ->where('usuario_id', $usuario->id)
-                ->where('Activo', true))
-            ->exists();
-
-        abort_unless($estaInscrito && $asistio, 404);
+        abort_unless($eligibility->canDownloadCertificate($usuario, $congreso), 404);
 
         $filename = Str::slug($congreso->siglas.'-constancia-'.$usuario->matricula_numtrabajador).'.pdf';
 
@@ -38,14 +31,42 @@ class DescargasCongresoController extends Controller
         ]);
     }
 
+    public function attendanceSheet(Request $request, Congreso $congreso): Response
+    {
+        abort_unless(
+            (int) $congreso->creador_id === (int) $request->user()->id
+                || $congreso->inscripciones()
+                    ->where('usuario_id', $request->user()->id)
+                    ->whereIn('rol_congreso', ['organizador', 'organizador principal'])
+                    ->exists(),
+            404
+        );
+
+        $asistentes = DB::table('inscripciones_congresos as ic')
+            ->join('usuarios as u', 'u.id', '=', 'ic.usuario_id')
+            ->where('ic.congreso_id', $congreso->id)
+            ->whereNotIn('ic.rol_congreso', ['organizador', 'organizador principal'])
+            ->orderBy('u.apellidos')
+            ->orderBy('u.nombres')
+            ->get([
+                'u.nombres',
+                'u.apellidos',
+                'u.matricula_numtrabajador',
+            ]);
+
+        return response()->view('docente.congresos.attendance-sheet', [
+            'congreso' => $congreso,
+            'asistentes' => $asistentes,
+        ]);
+    }
+
     public function bitacora(
         Request $request,
         Congreso $congreso,
         BitacoraCongresoExcel $excel
     ): Response {
         abort_unless(
-            $request->user()->rol === 'docente'
-                && $congreso->dictamen === 'aceptada',
+            $request->user()->rol === 'docente',
             404
         );
 

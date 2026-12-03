@@ -49,7 +49,6 @@ class ActivityManagementTest extends TestCase
             'minimo_talleres' => 0,
             'minimo_conferencias' => 0,
             'eje_tematico' => 'Innovación',
-            'dictamen' => 'aceptada',
         ]);
         $this->propuesta = Propuesta::create([
             'resumen_url' => 'propuestas/actividad.pdf',

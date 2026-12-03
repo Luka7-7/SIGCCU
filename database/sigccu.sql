@@ -64,17 +64,9 @@ CREATE TABLE IF NOT EXISTS `congresos` (
   `minimo_talleres` INT NOT NULL DEFAULT 0,
   `minimo_conferencias` INT NOT NULL DEFAULT 0,
   `eje_tematico` VARCHAR(100) NOT NULL,
-  `dictamen` ENUM('aceptada', 'con observaciones', 'rechazada') NULL DEFAULT NULL,
-  `solicitante_id` INT UNSIGNED NULL DEFAULT NULL,
-  `solicitud_pdf` VARCHAR(255) NULL DEFAULT NULL,
-  `solicitada_en` DATETIME NULL DEFAULT NULL,
-  PRIMARY KEY (`id`),
-  INDEX `fk_congresos_solicitante_idx` (`solicitante_id` ASC),
-  CONSTRAINT `fk_congresos_solicitante`
-    FOREIGN KEY (`solicitante_id`)
-    REFERENCES `usuarios` (`id`)
-    ON DELETE SET NULL
-    ON UPDATE CASCADE
+  `convocatoria_url` VARCHAR(45) NULL DEFAULT NULL,
+  `anexo_tecnico_url` VARCHAR(45) NULL DEFAULT NULL,
+  PRIMARY KEY (`id`)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
 -- -----------------------------------------------------

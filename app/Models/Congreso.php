@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
@@ -24,7 +25,9 @@ class Congreso extends Model
         'minimo_talleres',
         'minimo_conferencias',
         'eje_tematico',
-        'dictamen',
+        'convocatoria_url',
+        'anexo_tecnico_url',
+        'creador_id',
     ];
 
     protected $casts = [
@@ -38,6 +41,11 @@ class Congreso extends Model
     public function sedes(): BelongsToMany
     {
         return $this->belongsToMany(Sede::class, 'congresos_sedes', 'congreso_id', 'sede_id');
+    }
+
+    public function creador(): BelongsTo
+    {
+        return $this->belongsTo(Usuario::class, 'creador_id');
     }
 
     // Conferencias y talleres de este congreso

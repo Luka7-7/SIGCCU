@@ -120,22 +120,19 @@ class InscripcionCongresoTest extends TestCase
         $this->assertDatabaseCount('inscripciones_congresos', 0);
     }
 
-    public function test_listing_shows_all_approved_congresses_and_hides_unapproved_ones(): void
+    public function test_listing_shows_available_congresses(): void
     {
         $alumno = $this->createUser('alumno');
         $firstApproved = $this->createCongress();
         $secondApproved = $this->createCongress(['nombre' => 'Congreso de otra carrera']);
-        $rejected = $this->createCongress([
-            'dictamen' => 'rechazada',
-            'nombre' => 'Congreso rechazado',
-        ]);
+        $third = $this->createCongress(['nombre' => 'Congreso adicional']);
 
         $this->actingAs($alumno)
             ->get(route('congresos.index'))
             ->assertOk()
             ->assertSee($firstApproved->nombre)
             ->assertSee($secondApproved->nombre)
-            ->assertDontSee($rejected->nombre);
+            ->assertSee($third->nombre);
     }
 
     public function test_other_roles_cannot_access_congress_registration(): void
@@ -266,7 +263,6 @@ class InscripcionCongresoTest extends TestCase
             'minimo_talleres' => 0,
             'minimo_conferencias' => 0,
             'eje_tematico' => 'Pruebas',
-            'dictamen' => 'aceptada',
         ], $overrides));
     }
 

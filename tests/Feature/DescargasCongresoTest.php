@@ -33,6 +33,28 @@ class DescargasCongresoTest extends TestCase
             $this->actingAs($usuario)
                 ->get(route('congresos.index'))
                 ->assertOk()
+                ->assertSee('Completar satisfacción')
+                ->assertDontSee('Descargar constancia PDF');
+
+            $this->actingAs($usuario)
+                ->get(route('congresos.constancia', $congreso))
+                ->assertNotFound();
+
+            $this->actingAs($usuario)
+                ->get(route('congresos.satisfaccion', $congreso))
+                ->assertOk()
+                ->assertSee('Evaluación de satisfacción');
+
+            $this->actingAs($usuario)
+                ->post(route('congresos.satisfaccion.store', $congreso), [
+                    'respuestas' => [9001 => '5', 9002 => '10'],
+                ])
+                ->assertRedirect(route('congresos.index'))
+                ->assertSessionHas('status');
+
+            $this->actingAs($usuario)
+                ->get(route('congresos.index'))
+                ->assertOk()
                 ->assertSee('Descargar constancia PDF');
 
             $response = $this->actingAs($usuario)
@@ -66,6 +88,50 @@ class DescargasCongresoTest extends TestCase
             ->assertNotFound();
     }
 
+    public function test_certificate_requires_attendance_at_every_registered_activity(): void
+    {
+        $usuario = $this->createUser('alumno');
+        $congreso = $this->createCongress($usuario);
+        $actividad = $this->createActivity($congreso);
+        $segundaActividad = $congreso->conferenciasTalleres()->create([
+            'descripcion' => 'Segunda actividad',
+            'tipo' => 'taller',
+            'cupo' => 25,
+            'ubicacion' => 'Aula',
+            'fecha' => now()->subDays(10)->toDateString(),
+            'hora_inicio' => '11:00:00',
+            'hora_fin' => '12:00:00',
+            'propuestas_id' => $this->propuesta->id,
+        ]);
+        $this->registerParticipant($usuario, $congreso, $actividad);
+        InscripcionConferenciaTaller::query()->create([
+            'usuario_id' => $usuario->id,
+            'conferencia_taller_id' => $segundaActividad->id,
+        ]);
+        $this->markAttendance($usuario, $actividad);
+
+        $this->actingAs($usuario)
+            ->get(route('congresos.constancia', $congreso))
+            ->assertNotFound();
+    }
+
+    public function test_certificate_is_unavailable_until_the_congress_ends(): void
+    {
+        $usuario = $this->createUser('alumno');
+        $congreso = $this->createCongress($usuario);
+        $congreso->update([
+            'fecha_inicio' => now()->addDay()->toDateString(),
+            'fecha_fin' => now()->addDays(2)->toDateString(),
+        ]);
+        $actividad = $this->createActivity($congreso);
+        $this->registerParticipant($usuario, $congreso, $actividad);
+        $this->markAttendance($usuario, $actividad);
+
+        $this->actingAs($usuario)
+            ->get(route('congresos.constancia', $congreso))
+            ->assertNotFound();
+    }
+
     public function test_docentes_can_download_the_attendance_log_for_an_accepted_congress(): void
     {
         $organizador = $this->createUser('docente');
@@ -73,6 +139,13 @@ class DescargasCongresoTest extends TestCase
         $asistente = $this->createUser('alumno');
         $sinAsistencia = $this->createUser('alumno');
         $congreso = $this->createCongress($organizador);
+        $congreso->update(['creador_id' => $organizador->id]);
+        InscripcionCongreso::query()->create([
+            'usuario_id' => $organizador->id,
+            'congreso_id' => $congreso->id,
+            'rol_congreso' => 'organizador',
+            'aceptado' => true,
+        ]);
         $actividad = $this->createActivity($congreso);
         $this->registerParticipant($asistente, $congreso, $actividad);
         $this->registerParticipant($sinAsistencia, $congreso, $actividad);
@@ -102,6 +175,17 @@ class DescargasCongresoTest extends TestCase
             ->assertSee($sinAsistencia->nombre_completo)
             ->assertSee('Sí')
             ->assertSee('No');
+
+        $this->actingAs($organizador)
+            ->get(route('docente.congresos.asistencia-lista', $congreso))
+            ->assertOk()
+            ->assertSee($asistente->nombre_completo)
+            ->assertSee($asistente->matricula_numtrabajador)
+            ->assertSee('Firma');
+
+        $this->actingAs($otroDocente)
+            ->get(route('docente.congresos.asistencia-lista', $congreso))
+            ->assertNotFound();
     }
 
     private function createUser(string $rol): Usuario
@@ -132,15 +216,14 @@ class DescargasCongresoTest extends TestCase
             'nombre' => 'Congreso de prueba',
             'siglas' => 'CDP',
             'edicion' => 1,
-            'fecha_inicio' => now()->addMonth()->toDateString(),
-            'fecha_fin' => now()->addMonth()->addDays(2)->toDateString(),
+            'fecha_inicio' => now()->subDays(10)->toDateString(),
+            'fecha_fin' => now()->subDays(8)->toDateString(),
             'registro_abre' => now()->subDay()->format('Y-m-d H:i:s'),
             'registro_cierre' => now()->addDay()->format('Y-m-d H:i:s'),
             'descripcion' => 'Congreso de prueba.',
             'minimo_talleres' => 0,
             'minimo_conferencias' => 0,
             'eje_tematico' => 'Pruebas',
-            'dictamen' => 'aceptada',
         ]);
         $this->propuesta = Propuesta::query()->create([
             'resumen_url' => 'propuestas/resumen-'.$organizador->id.'.pdf',

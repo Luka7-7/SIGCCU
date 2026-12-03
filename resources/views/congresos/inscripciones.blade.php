@@ -38,9 +38,13 @@
             <div class="d-flex flex-wrap gap-2">
               @if ($congreso->usuario_inscrito)
                 <span class="badge bg-green-lt">Ya estás inscrito</span>
-                @if ($congreso->usuario_asistio_actividad > 0)
+                @if ($congreso->puede_descargar_constancia)
                   <a class="btn btn-outline-success" href="{{ route('congresos.constancia', $congreso) }}">
                     Descargar constancia PDF
+                  </a>
+                @elseif ($congreso->puede_completar_satisfaccion && ! $congreso->satisfaccion_completada)
+                  <a class="btn btn-primary" href="{{ route('congresos.satisfaccion', $congreso) }}">
+                    Completar satisfacción
                   </a>
                 @endif
               @elseif ($inscripcionesAbiertas)

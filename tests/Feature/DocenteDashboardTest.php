@@ -187,7 +187,6 @@ class DocenteDashboardTest extends TestCase
             'minimo_talleres' => 0,
             'minimo_conferencias' => 0,
             'eje_tematico' => 'Innovación',
-            'dictamen' => 'aceptada',
         ]);
     }
 }

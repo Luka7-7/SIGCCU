@@ -21,6 +21,16 @@
                         <a class="btn btn-outline-success" href="{{ route('docente.congresos.bitacora', $congreso) }}" aria-label="Descargar bitácora de asistencias en Excel">
                             <i class="ti ti-download" aria-hidden="true"></i><span class="d-none d-sm-inline ms-2">Descargar bitácora</span>
                         </a>
+                        @if ($esOrganizador)
+                            <a class="btn btn-outline-primary" href="{{ route('docente.congresos.asistencia-lista', $congreso) }}" target="_blank" rel="noopener">
+                                Imprimir lista de asistentes
+                            </a>
+                        @endif
+                        @if ($esCreador)
+                            <a class="btn btn-outline-secondary" href="{{ route('docente.congresos.organizers', $congreso) }}">
+                                Equipo organizador
+                            </a>
+                        @endif
                     </div>
                 </div>
             </div>
