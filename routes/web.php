@@ -20,6 +20,10 @@ Route::middleware('auth')->group(function () {
             ->name('congresos.activities');
         Route::post('/congresos/{congreso}/inscripcion', [InscripcionCongresoController::class, 'store'])
             ->name('congresos.inscripcion.store');
+        Route::post('/congresos/{congreso}/propuestas', [InscripcionCongresoController::class, 'submitProposal'])
+            ->name('congresos.propuestas.store');
+        Route::post('/congresos/{congreso}/postulacion-staff', [InscripcionCongresoController::class, 'submitStaffApplication'])
+            ->name('congresos.postulacion-staff.store');
         Route::get('/congresos/{congreso}/constancia', [DescargasCongresoController::class, 'constancia'])
             ->name('congresos.constancia');
         Route::get('/congresos/{congreso}/satisfaccion', [SatisfaccionCongresoController::class, 'show'])
@@ -48,6 +52,8 @@ Route::middleware('auth')->group(function () {
             ->name('congresos.asistencia-lista');
         Route::post('/congresos/{congreso}/actividades', [DocenteController::class, 'storeActivity'])
             ->name('congresos.activities.store');
+        Route::post('/congresos/{congreso}/propuestas/{propuesta}/decision', [DocenteController::class, 'reviewProposal'])
+            ->name('congresos.propuestas.review');
     });
 
     // Rutas de vista

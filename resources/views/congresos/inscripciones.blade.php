@@ -38,6 +38,19 @@
             <div class="d-flex flex-wrap gap-2">
               @if ($congreso->usuario_inscrito)
                 <span class="badge bg-green-lt">Ya estás inscrito</span>
+                @if ($usuario->rol === 'docente')
+                  @if ($congreso->postulacion_staff)
+                    <span class="badge bg-azure-lt">Postulación como organizador enviada</span>
+                  @else
+                    <form method="POST" action="{{ route('congresos.postulacion-staff.store', $congreso) }}">
+                      @csrf
+                      <button type="submit" class="btn btn-outline-primary">Postularme como organizador</button>
+                    </form>
+                  @endif
+                  <a class="btn btn-outline-primary" href="{{ route('congresos.activities', $congreso) }}">
+                    Enviar propuesta de conferencia o taller
+                  </a>
+                @endif
                 @if ($congreso->puede_descargar_constancia)
                   <a class="btn btn-outline-success" href="{{ route('congresos.constancia', $congreso) }}">
                     Descargar constancia PDF

@@ -16,6 +16,9 @@ class Propuesta extends Model
         'extenso_url',
         'resumen_estado',
         'usuario_id',
+        'congreso_id',
+        'tipo_actividad',
+        'titulo',
         'propuestascol',
     ];
 
@@ -25,9 +28,19 @@ class Propuesta extends Model
         return $this->belongsTo(Usuario::class, 'usuario_id');
     }
 
+    public function congreso(): BelongsTo
+    {
+        return $this->belongsTo(Congreso::class, 'congreso_id');
+    }
+
     // Comentarios de revisión de esta propuesta
     public function comentarios(): HasMany
     {
         return $this->hasMany(ComentarioPropuesta::class, 'propuestas_id');
+    }
+
+    public function conferenciasTalleres(): HasMany
+    {
+        return $this->hasMany(ConferenciaTaller::class, 'propuestas_id');
     }
 }

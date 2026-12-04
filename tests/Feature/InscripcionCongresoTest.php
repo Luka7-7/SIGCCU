@@ -9,7 +9,9 @@ use App\Models\InscripcionConferenciaTaller;
 use App\Models\Propuesta;
 use App\Models\Usuario;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class InscripcionCongresoTest extends TestCase
@@ -100,6 +102,118 @@ class InscripcionCongresoTest extends TestCase
             'usuario_id' => $docente->id,
             'congreso_id' => $congreso->id,
             'rol_congreso' => 'asistente',
+        ]);
+    }
+
+    public function test_docente_is_not_required_to_reach_activity_minimums(): void
+    {
+        $docente = $this->createUser('docente');
+        $congreso = $this->createCongress([
+            'minimo_conferencias' => 2,
+            'minimo_talleres' => 1,
+        ]);
+        $this->createActivity($congreso, 'conferencia');
+
+        $this->actingAs($docente)
+            ->post(route('congresos.inscripcion.store', $congreso), ['actividades' => []])
+            ->assertRedirect(route('congresos.index'))
+            ->assertSessionHas('status');
+
+        $this->assertDatabaseHas('inscripciones_congresos', [
+            'usuario_id' => $docente->id,
+            'congreso_id' => $congreso->id,
+        ]);
+    }
+
+    public function test_docente_sees_staff_and_activity_buttons_after_registration(): void
+    {
+        $docente = $this->createUser('docente');
+        $congreso = $this->createCongress();
+
+        $this->actingAs($docente)
+            ->post(route('congresos.inscripcion.store', $congreso), ['actividades' => []])
+            ->assertRedirect(route('congresos.index'));
+
+        $this->actingAs($docente)
+            ->get(route('congresos.index'))
+            ->assertOk()
+            ->assertSee('Postularme como organizador')
+            ->assertSee('Enviar propuesta de conferencia o taller');
+
+        $this->actingAs($docente)
+            ->post(route('congresos.postulacion-staff.store', $congreso))
+            ->assertRedirect(route('congresos.index'))
+            ->assertSessionHas('status');
+
+        $this->assertDatabaseHas('inscripciones_congresos', [
+            'usuario_id' => $docente->id,
+            'congreso_id' => $congreso->id,
+            'postulacion_staff' => true,
+        ]);
+
+        $this->actingAs($docente)
+            ->get(route('congresos.index'))
+            ->assertSee('Postulación como organizador enviada');
+    }
+
+    public function test_docente_can_submit_a_conference_or_workshop_proposal_with_registration(): void
+    {
+        Storage::fake('public');
+        $docente = $this->createUser('docente');
+        $congreso = $this->createCongress();
+
+        $this->actingAs($docente)
+            ->post(route('congresos.inscripcion.store', $congreso), [
+                'actividades' => [],
+                'enviar_propuesta' => '1',
+                'tipo_propuesta' => 'taller',
+                'titulo_propuesta' => 'Introducción a Laravel',
+                'resumen_propuesta' => UploadedFile::fake()->create('resumen.pdf', 20, 'application/pdf'),
+                'extenso_propuesta' => UploadedFile::fake()->create('extenso.pdf', 30, 'application/pdf'),
+            ])
+            ->assertRedirect(route('congresos.index'))
+            ->assertSessionHas('status');
+
+        $propuesta = Propuesta::query()
+            ->where('usuario_id', $docente->id)
+            ->where('congreso_id', $congreso->id)
+            ->firstOrFail();
+
+        $this->assertSame('taller', $propuesta->tipo_actividad);
+        $this->assertSame('Introducción a Laravel', $propuesta->titulo);
+        Storage::disk('public')->assertExists($propuesta->resumen_url);
+        Storage::disk('public')->assertExists($propuesta->extenso_url);
+    }
+
+    public function test_docente_can_submit_a_proposal_after_congress_registration(): void
+    {
+        Storage::fake('public');
+        $docente = $this->createUser('docente');
+        $congreso = $this->createCongress();
+
+        $this->actingAs($docente)
+            ->post(route('congresos.inscripcion.store', $congreso), ['actividades' => []])
+            ->assertRedirect(route('congresos.index'));
+
+        $this->actingAs($docente)
+            ->get(route('congresos.activities', $congreso))
+            ->assertOk()
+            ->assertSee('Enviar propuesta');
+
+        $this->actingAs($docente)
+            ->post(route('congresos.propuestas.store', $congreso), [
+                'tipo_actividad' => 'conferencia',
+                'titulo' => 'Métodos modernos de investigación',
+                'resumen_propuesta' => UploadedFile::fake()->create('resumen.pdf', 20, 'application/pdf'),
+            ])
+            ->assertRedirect(route('congresos.activities', $congreso))
+            ->assertSessionHas('status');
+
+        $this->assertDatabaseHas('propuestas', [
+            'usuario_id' => $docente->id,
+            'congreso_id' => $congreso->id,
+            'tipo_actividad' => 'conferencia',
+            'titulo' => 'Métodos modernos de investigación',
         ]);
     }
 

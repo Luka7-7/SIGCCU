@@ -40,6 +40,54 @@
             <div class="alert alert-success" role="status">{{ session('status') }}</div>
         @endif
 
+        @if ($esCreador)
+            <section class="card mb-4" aria-labelledby="propuestas-pendientes-title">
+                <div class="card-header">
+                    <h2 class="card-title mb-0" id="propuestas-pendientes-title">Propuestas de actividades</h2>
+                </div>
+                <div class="list-group list-group-flush">
+                    @forelse ($propuestasRevision as $propuesta)
+                        <article class="list-group-item">
+                            <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+                                <div>
+                                    <h3 class="h4 mb-1">{{ $propuesta->titulo ?? 'Propuesta #'.$propuesta->id }}</h3>
+                                    <p class="text-secondary mb-2">
+                                        {{ ucfirst($propuesta->tipo_actividad ?? 'actividad') }}
+                                        · {{ $propuesta->usuario?->nombre_completo ?? 'Docente' }}
+                                        · Estado: {{ $propuesta->resumen_estado }}
+                                    </p>
+                                    <a href="{{ asset('storage/'.$propuesta->resumen_url) }}" target="_blank" rel="noopener">
+                                        Ver resumen PDF
+                                    </a>
+                                    @if ($propuesta->extenso_url)
+                                        <span class="mx-1">·</span>
+                                        <a href="{{ asset('storage/'.$propuesta->extenso_url) }}" target="_blank" rel="noopener">
+                                            Ver documento extenso
+                                        </a>
+                                    @endif
+                                </div>
+                                @if (in_array($propuesta->resumen_estado, ['Enviado', 'En revision'], true))
+                                    <div class="d-flex flex-wrap gap-2">
+                                        @foreach (['Aceptado' => 'Aceptar', 'Rechazado' => 'Rechazar'] as $decision => $etiqueta)
+                                            <form method="POST" action="{{ route('docente.congresos.propuestas.review', [$congreso, $propuesta]) }}">
+                                                @csrf
+                                                <input type="hidden" name="decision" value="{{ $decision }}">
+                                                <button type="submit" class="btn {{ $decision === 'Aceptado' ? 'btn-success' : 'btn-outline-danger' }}">
+                                                    {{ $etiqueta }}
+                                                </button>
+                                            </form>
+                                        @endforeach
+                                    </div>
+                                @endif
+                            </div>
+                        </article>
+                    @empty
+                        <p class="list-group-item text-secondary mb-0">No hay propuestas enviadas para este congreso.</p>
+                    @endforelse
+                </div>
+            </section>
+        @endif
+
         <section class="mb-3" id="actividades" aria-labelledby="activities-title">
             <h2 class="h3 mb-3" id="activities-title">Actividades habilitadas</h2>
             <div class="card mb-3"><div class="card-body">

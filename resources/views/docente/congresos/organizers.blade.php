@@ -19,7 +19,7 @@
             </div>
         @endif
 
-        <p>Selecciona los docentes que integrarán el equipo. Puedes asignar como máximo dos organizadores principales. El creador permanece en el equipo.</p>
+        <p>Selecciona únicamente docentes que hayan presentado una postulación como staff para este congreso. Puedes asignar como máximo dos organizadores principales. El creador permanece en el equipo.</p>
 
         <form method="POST" action="{{ route('docente.congresos.organizers.update', $congreso) }}">
             @csrf
@@ -50,7 +50,7 @@
                                     </td>
                                 </tr>
                             @empty
-                                <tr><td colspan="3">No hay docentes activos disponibles para integrar el equipo.</td></tr>
+                                <tr><td colspan="3">No hay docentes postulados como staff disponibles para integrar el equipo.</td></tr>
                             @endforelse
                         </tbody>
                     </table>

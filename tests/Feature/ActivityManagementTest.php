@@ -49,11 +49,15 @@ class ActivityManagementTest extends TestCase
             'minimo_talleres' => 0,
             'minimo_conferencias' => 0,
             'eje_tematico' => 'Innovación',
+            'creador_id' => $docente->id,
         ]);
         $this->propuesta = Propuesta::create([
             'resumen_url' => 'propuestas/actividad.pdf',
-            'resumen_estado' => 'Enviado',
+            'resumen_estado' => 'Aceptado',
             'usuario_id' => $docente->id,
+            'congreso_id' => $this->congreso->id,
+            'tipo_actividad' => 'conferencia',
+            'titulo' => 'Propuesta de prueba',
         ]);
         $this->actingAs($docente);
     }
@@ -126,6 +130,95 @@ class ActivityManagementTest extends TestCase
             ->assertSee('activity-error-hora_fin');
 
         $this->assertDatabaseCount('conferencias_talleres', 0);
+    }
+
+    public function test_congress_creator_can_accept_or_reject_submitted_proposals(): void
+    {
+        $postulante = $this->createDocente();
+        $aceptar = $this->createSubmittedProposal($postulante, 'Conferencia de prueba');
+        $rechazar = $this->createSubmittedProposal($postulante, 'Taller de prueba');
+
+        $this->get(route('docente.congresos.activities', $this->congreso))
+            ->assertOk()
+            ->assertSee($aceptar->titulo)
+            ->assertSee($postulante->nombre_completo)
+            ->assertSee('Aceptar')
+            ->assertSee('Rechazar');
+
+        $this->post(route('docente.congresos.propuestas.review', [$this->congreso, $aceptar]), [
+            'decision' => 'Aceptado',
+        ])->assertRedirect(route('docente.congresos.activities', $this->congreso));
+
+        $this->post(route('docente.congresos.activities.store', $this->congreso), [
+            'descripcion' => 'Actividad aprobada',
+            'tipo' => 'conferencia',
+            'cupo' => 25,
+            'ubicacion' => 'Auditorio',
+            'fecha' => '2027-03-10',
+            'hora_inicio' => '09:00',
+            'hora_fin' => '10:00',
+            'propuestas_id' => $aceptar->id,
+        ])->assertRedirect(route('docente.congresos.activities', $this->congreso));
+
+        $this->post(route('docente.congresos.propuestas.review', [$this->congreso, $rechazar]), [
+            'decision' => 'Rechazado',
+        ])->assertRedirect(route('docente.congresos.activities', $this->congreso));
+
+        $this->assertDatabaseHas('propuestas', [
+            'id' => $aceptar->id,
+            'resumen_estado' => 'Aceptado',
+        ]);
+        $this->assertDatabaseHas('propuestas', [
+            'id' => $rechazar->id,
+            'resumen_estado' => 'Rechazado',
+        ]);
+        $this->assertDatabaseHas('conferencias_talleres', [
+            'congreso_id' => $this->congreso->id,
+            'propuestas_id' => $aceptar->id,
+        ]);
+    }
+
+    public function test_only_congress_creator_can_review_submitted_proposals(): void
+    {
+        $postulante = $this->createDocente();
+        $propuesta = $this->createSubmittedProposal($postulante, 'Propuesta restringida');
+        $otroDocente = $this->createDocente();
+
+        $this->actingAs($otroDocente)
+            ->post(route('docente.congresos.propuestas.review', [$this->congreso, $propuesta]), [
+                'decision' => 'Aceptado',
+            ])
+            ->assertNotFound();
+
+        $this->assertDatabaseHas('propuestas', [
+            'id' => $propuesta->id,
+            'resumen_estado' => 'Enviado',
+        ]);
+    }
+
+    private function createDocente(): Usuario
+    {
+        return Usuario::create([
+            'correo_electronico' => fake()->unique()->safeEmail(),
+            'contrasena' => Hash::make('password'),
+            'nombres' => 'Docente',
+            'apellidos' => 'Postulante',
+            'rol' => 'docente',
+            'Carrera_id' => 1,
+            'activo' => true,
+        ]);
+    }
+
+    private function createSubmittedProposal(Usuario $usuario, string $titulo): Propuesta
+    {
+        return Propuesta::create([
+            'resumen_url' => 'propuestas/'.uniqid().'.pdf',
+            'resumen_estado' => 'Enviado',
+            'usuario_id' => $usuario->id,
+            'congreso_id' => $this->congreso->id,
+            'tipo_actividad' => 'conferencia',
+            'titulo' => $titulo,
+        ]);
     }
 
     private function createActivity(array $overrides = []): void

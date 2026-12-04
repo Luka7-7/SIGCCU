@@ -4,14 +4,17 @@ namespace App\Http\Controllers;
 
 use App\Models\Congreso;
 use App\Models\InscripcionConferenciaTaller;
+use App\Models\Propuesta;
 use App\Models\Usuario;
 use App\Services\ConstanciaCongresoEligibility;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use RuntimeException;
 
 class InscripcionCongresoController extends Controller
 {
@@ -48,9 +51,12 @@ class InscripcionCongresoController extends Controller
                 ->canCompleteSatisfactionForm($usuario, $congreso);
             $satisfaccionCompletada = $puedeCompletarSatisfaccion
                 && $eligibility->hasCompletedSatisfactionForm($usuario, $congreso);
+            $inscripcionUsuario = $congreso->inscripciones
+                ->first(fn ($inscripcion) => (int) $inscripcion->usuario_id === (int) $usuario->id);
             $congreso->puede_completar_satisfaccion = $puedeCompletarSatisfaccion;
             $congreso->satisfaccion_completada = $satisfaccionCompletada;
             $congreso->puede_descargar_constancia = $satisfaccionCompletada;
+            $congreso->postulacion_staff = (bool) ($inscripcionUsuario?->postulacion_staff ?? false);
         }
 
         return view('congresos.inscripciones', compact('congresos', 'usuario'));
@@ -118,8 +124,16 @@ class InscripcionCongresoController extends Controller
                 Rule::exists('conferencias_talleres', 'id')
                     ->where('congreso_id', $congreso->id),
             ],
+            'enviar_propuesta' => ['nullable', 'boolean'],
+            'tipo_propuesta' => ['nullable', Rule::requiredIf($request->boolean('enviar_propuesta')), Rule::in(['conferencia', 'taller'])],
+            'titulo_propuesta' => ['nullable', 'string', 'max:150', Rule::requiredIf($request->boolean('enviar_propuesta'))],
+            'resumen_propuesta' => ['nullable', 'file', 'mimes:pdf', 'max:10240', Rule::requiredIf($request->boolean('enviar_propuesta'))],
+            'extenso_propuesta' => ['nullable', 'file', 'mimes:pdf', 'max:10240'],
         ], [
             'actividades.*.exists' => 'Selecciona únicamente actividades de este congreso.',
+            'tipo_propuesta.required' => 'Selecciona si la propuesta es conferencia o taller.',
+            'titulo_propuesta.required' => 'Escribe el título de la propuesta.',
+            'resumen_propuesta.required' => 'Adjunta el resumen PDF de la propuesta.',
         ]);
         $actividadIds = array_map('intval', $data['actividades'] ?? []);
         $actividades = $congreso->conferenciasTalleres()
@@ -130,7 +144,7 @@ class InscripcionCongresoController extends Controller
         $talleresSeleccionados = $actividades->where('tipo', 'taller')->count();
         $erroresMinimos = [];
 
-        if ($conferenciasSeleccionadas < $congreso->minimo_conferencias) {
+        if ($usuario->rol !== 'docente' && $conferenciasSeleccionadas < $congreso->minimo_conferencias) {
             $erroresMinimos[] = sprintf(
                 'Selecciona al menos %d conferencia(s); seleccionaste %d.',
                 $congreso->minimo_conferencias,
@@ -138,7 +152,7 @@ class InscripcionCongresoController extends Controller
             );
         }
 
-        if ($talleresSeleccionados < $congreso->minimo_talleres) {
+        if ($usuario->rol !== 'docente' && $talleresSeleccionados < $congreso->minimo_talleres) {
             $erroresMinimos[] = sprintf(
                 'Selecciona al menos %d taller(es); seleccionaste %d.',
                 $congreso->minimo_talleres,
@@ -150,7 +164,27 @@ class InscripcionCongresoController extends Controller
             throw ValidationException::withMessages(['actividades' => $erroresMinimos]);
         }
 
-        DB::transaction(function () use ($usuario, $congreso, $actividadIds): void {
+        $documentPaths = [];
+        if ($usuario->rol === 'docente' && $request->boolean('enviar_propuesta')) {
+            foreach ([
+                'resumen_propuesta' => ['resumen_url', 'propuestas/resumen'],
+                'extenso_propuesta' => ['extenso_url', 'propuestas/extenso'],
+            ] as $field => [$column, $directory]) {
+                if (! $request->hasFile($field)) {
+                    continue;
+                }
+
+                $path = $request->file($field)->store($directory, 'public');
+                if (! is_string($path)) {
+                    Storage::disk('public')->delete(array_values($documentPaths));
+                    throw new RuntimeException("No se pudo guardar el archivo de {$field}.");
+                }
+                $documentPaths[$column] = $path;
+            }
+        }
+
+        try {
+            DB::transaction(function () use ($usuario, $congreso, $actividadIds, $request, $data, $documentPaths): void {
             Usuario::query()
                 ->whereKey($usuario->id)
                 ->lockForUpdate()
@@ -187,6 +221,18 @@ class InscripcionCongresoController extends Controller
                 'rol_congreso' => 'asistente',
             ]);
 
+            if ($usuario->rol === 'docente' && $request->boolean('enviar_propuesta')) {
+                Propuesta::query()->create([
+                    'resumen_url' => $documentPaths['resumen_url'],
+                    'extenso_url' => $documentPaths['extenso_url'] ?? null,
+                    'resumen_estado' => 'Enviado',
+                    'usuario_id' => $usuario->id,
+                    'congreso_id' => $congreso->id,
+                    'tipo_actividad' => $data['tipo_propuesta'],
+                    'titulo' => $data['titulo_propuesta'],
+                ]);
+            }
+
             foreach ($actividadesSeleccionadas as $actividad) {
                 InscripcionConferenciaTaller::query()->firstOrCreate(
                     [
@@ -199,11 +245,95 @@ class InscripcionCongresoController extends Controller
                     ]
                 );
             }
-        });
+            });
+        } catch (\Throwable $exception) {
+            Storage::disk('public')->delete(array_values($documentPaths));
+            throw $exception;
+        }
 
         return redirect()
             ->route('congresos.index')
             ->with('status', 'Tu inscripción al congreso y a las actividades seleccionadas se registró correctamente.');
+    }
+
+    public function submitStaffApplication(Request $request, Congreso $congreso): RedirectResponse
+    {
+        /** @var Usuario $usuario */
+        $usuario = $request->user();
+
+        abort_if($usuario->rol !== 'docente', 404);
+
+        $inscripcion = $usuario->inscripcionesCongresos()
+            ->where('congreso_id', $congreso->id)
+            ->first();
+
+        abort_unless($inscripcion !== null, 403);
+
+        $inscripcion->update(['postulacion_staff' => true]);
+
+        return redirect()
+            ->route('congresos.index')
+            ->with('status', 'Tu postulación como organizador fue enviada.');
+    }
+
+    public function submitProposal(Request $request, Congreso $congreso): RedirectResponse
+    {
+        /** @var Usuario $usuario */
+        $usuario = $request->user();
+
+        abort_if($usuario->rol !== 'docente', 404);
+        abort_unless(
+            $usuario->inscripcionesCongresos()
+                ->where('congreso_id', $congreso->id)
+                ->exists(),
+            403
+        );
+
+        $data = $request->validate([
+            'tipo_actividad' => ['required', Rule::in(['conferencia', 'taller'])],
+            'titulo' => ['required', 'string', 'max:150'],
+            'resumen_propuesta' => ['required', 'file', 'mimes:pdf', 'max:10240'],
+            'extenso_propuesta' => ['nullable', 'file', 'mimes:pdf', 'max:10240'],
+        ], [
+            'tipo_actividad.required' => 'Selecciona si la propuesta es conferencia o taller.',
+            'titulo.required' => 'Escribe el título de la propuesta.',
+            'resumen_propuesta.required' => 'Adjunta el resumen PDF de la propuesta.',
+        ]);
+
+        $documentPaths = [];
+        try {
+            foreach ([
+                'resumen_propuesta' => ['resumen_url', 'propuestas/resumen'],
+                'extenso_propuesta' => ['extenso_url', 'propuestas/extenso'],
+            ] as $field => [$column, $directory]) {
+                if (! $request->hasFile($field)) {
+                    continue;
+                }
+
+                $path = $request->file($field)->store($directory, 'public');
+                if (! is_string($path)) {
+                    throw new RuntimeException("No se pudo guardar el archivo de {$field}.");
+                }
+                $documentPaths[$column] = $path;
+            }
+
+            Propuesta::query()->create([
+                'resumen_url' => $documentPaths['resumen_url'],
+                'extenso_url' => $documentPaths['extenso_url'] ?? null,
+                'resumen_estado' => 'Enviado',
+                'usuario_id' => $usuario->id,
+                'congreso_id' => $congreso->id,
+                'tipo_actividad' => $data['tipo_actividad'],
+                'titulo' => $data['titulo'],
+            ]);
+        } catch (\Throwable $exception) {
+            Storage::disk('public')->delete(array_values($documentPaths));
+            throw $exception;
+        }
+
+        return redirect()
+            ->route('congresos.activities', $congreso)
+            ->with('status', 'Tu propuesta de actividad fue enviada correctamente.');
     }
 
     private function authorizeEligibleCongress(Usuario $usuario, Congreso $congreso): void

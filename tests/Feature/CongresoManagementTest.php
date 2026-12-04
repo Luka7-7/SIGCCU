@@ -22,6 +22,7 @@ class CongresoManagementTest extends TestCase
         $creador = $this->createUser('docente');
         $organizador = $this->createUser('docente');
         $principal = $this->createUser('docente');
+        $noPostulado = $this->createUser('docente');
 
         $this->actingAs($creador)
             ->get(route('docente.congresos.create'))
@@ -62,10 +63,26 @@ class CongresoManagementTest extends TestCase
             'aceptado' => true,
         ]);
 
+        InscripcionCongreso::query()->create([
+            'usuario_id' => $organizador->id,
+            'congreso_id' => $congreso->id,
+            'fecha_hora_inscripcion' => now(),
+            'aceptado' => true,
+            'rol_congreso' => 'comite',
+        ]);
+        InscripcionCongreso::query()->create([
+            'usuario_id' => $principal->id,
+            'congreso_id' => $congreso->id,
+            'fecha_hora_inscripcion' => now(),
+            'aceptado' => true,
+            'rol_congreso' => 'comite',
+        ]);
+
         $this->actingAs($creador)
             ->get(route('docente.congresos.organizers', $congreso))
             ->assertOk()
             ->assertSee($organizador->correo_electronico)
+            ->assertDontSee($noPostulado->correo_electronico)
             ->assertSee('Organizador principal');
 
         $this->actingAs($creador)

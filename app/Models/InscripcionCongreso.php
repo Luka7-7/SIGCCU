@@ -20,6 +20,7 @@ class InscripcionCongreso extends Model
         'fecha_hora_inscripcion',
         'aceptado',
         'fecha_hora_respuesta',
+        'postulacion_staff',
         'rol_congreso',
     ];
 
@@ -27,6 +28,7 @@ class InscripcionCongreso extends Model
         'fecha_hora_inscripcion' => 'datetime',
         'fecha_hora_respuesta'   => 'datetime',
         'aceptado'               => 'boolean',
+        'postulacion_staff'      => 'boolean',
     ];
 
     // Soporte para llave primaria compuesta en Eloquent

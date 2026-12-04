@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Congreso;
 use App\Models\InscripcionCongreso;
+use App\Models\Propuesta;
 use App\Models\Usuario;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
@@ -121,12 +122,10 @@ class DocenteController extends Controller
 
         return view('docente.congresos.organizers', [
             'congreso' => $congreso,
-            'miembrosStaff' => Usuario::query()
-                ->where('rol', 'docente')
-                ->where('activo', true)
+            'miembrosStaff' => $this->staffCandidatesQuery($congreso)
                 ->whereDoesntHave('inscripcionesCongresos', fn ($query) => $query
                     ->where('congreso_id', $congreso->id)
-                    ->whereNotIn('rol_congreso', ['organizador', 'organizador principal']))
+                    ->whereIn('rol_congreso', ['asistente', 'ponente', 'asistente y/o ponente']))
                 ->orderBy('apellidos')
                 ->orderBy('nombres')
                 ->get(),
@@ -149,7 +148,7 @@ class DocenteController extends Controller
         DB::transaction(function () use ($congreso, $rolesStaff): void {
             $conflictingEnrollment = $congreso->inscripciones()
                 ->whereIn('usuario_id', array_keys($rolesStaff))
-                ->whereNotIn('rol_congreso', ['organizador', 'organizador principal'])
+                ->whereIn('rol_congreso', ['asistente', 'ponente', 'asistente y/o ponente'])
                 ->lockForUpdate()
                 ->exists();
 
@@ -164,9 +163,10 @@ class DocenteController extends Controller
                 ->delete();
 
             foreach ($rolesStaff as $usuarioId => $rol) {
-                InscripcionCongreso::query()->create([
+                InscripcionCongreso::query()->updateOrCreate([
                     'usuario_id' => (int) $usuarioId,
                     'congreso_id' => $congreso->id,
+                ], [
                     'fecha_hora_inscripcion' => now(),
                     'aceptado' => true,
                     'rol_congreso' => $rol,
@@ -206,14 +206,22 @@ class DocenteController extends Controller
             ->withQueryString()
             ->fragment('actividades');
 
+        $esCreador = (int) $congreso->creador_id === (int) $request->user()->id;
+
         return view('docente.congresos.activities', [
             'congreso' => $congreso,
             'actividades' => $actividades,
             'totales' => $totales,
             'busqueda' => $busqueda,
             'tipo' => $tipo,
-            'propuestas' => $request->user()->propuestas()->orderByDesc('id')->get(),
-            'esCreador' => (int) $congreso->creador_id === (int) $request->user()->id,
+            'propuestas' => $congreso->propuestas()
+                ->where('resumen_estado', 'Aceptado')
+                ->orderByDesc('id')
+                ->get(),
+            'propuestasRevision' => $esCreador
+                ? $congreso->propuestas()->with('usuario')->orderByDesc('id')->get()
+                : collect(),
+            'esCreador' => $esCreador,
             'esOrganizador' => (int) $congreso->creador_id === (int) $request->user()->id
                 || $congreso->inscripciones()
                     ->where('usuario_id', $request->user()->id)
@@ -242,7 +250,9 @@ class DocenteController extends Controller
             'propuestas_id' => [
                 'required',
                 'integer',
-                Rule::exists('propuestas', 'id')->where('usuario_id', $request->user()->id),
+                Rule::exists('propuestas', 'id')
+                    ->where('congreso_id', $congreso->id)
+                    ->where('resumen_estado', 'Aceptado'),
             ],
         ], [
             'descripcion.required' => 'Escribe la descripción de la actividad.',
@@ -266,6 +276,28 @@ class DocenteController extends Controller
             ->with('status', 'La conferencia o taller se habilitó correctamente.');
     }
 
+    public function reviewProposal(Request $request, Congreso $congreso, Propuesta $propuesta): RedirectResponse
+    {
+        $this->authorizeCongressCreator($request, $congreso);
+        abort_unless((int) $propuesta->congreso_id === (int) $congreso->id, 404);
+
+        $data = $request->validate([
+            'decision' => ['required', Rule::in(['Aceptado', 'Rechazado'])],
+        ]);
+
+        if (! in_array($propuesta->resumen_estado, ['Enviado', 'En revision'], true)) {
+            throw ValidationException::withMessages([
+                'decision' => 'Esta propuesta ya fue revisada.',
+            ]);
+        }
+
+        $propuesta->update(['resumen_estado' => $data['decision']]);
+
+        return redirect()
+            ->route('docente.congresos.activities', $congreso)
+            ->with('status', 'La propuesta fue '.mb_strtolower($data['decision']).' correctamente.');
+    }
+
     private function authorizeDocente(Request $request): void
     {
         abort_unless($request->user()->rol === 'docente', 404);
@@ -275,6 +307,27 @@ class DocenteController extends Controller
     {
         $this->authorizeDocente($request);
         abort_unless((int) $congreso->creador_id === (int) $request->user()->id, 404);
+    }
+
+    private function staffCandidatesQuery(Congreso $congreso)
+    {
+        return Usuario::query()
+            ->where('rol', 'docente')
+            ->where('activo', true)
+            ->where(function ($query) use ($congreso): void {
+                $query->whereKey($congreso->creador_id)
+                    ->orWhereHas('propuestas', fn ($propuestas) => $propuestas
+                        ->where('congreso_id', $congreso->id))
+                    ->orWhereHas('inscripcionesCongresos', fn ($inscripciones) => $inscripciones
+                        ->where('congreso_id', $congreso->id)
+                        ->where(function ($query): void {
+                            $query->where('postulacion_staff', true)
+                                ->orWhereIn('rol_congreso', ['comite', 'ponente', 'asistente y/o ponente']);
+                        }))
+                    ->orWhereHas('propuestas', fn ($propuestas) => $propuestas
+                        ->whereHas('conferenciasTalleres', fn ($actividades) => $actividades
+                            ->where('congreso_id', $congreso->id)));
+            });
     }
 
     /**
@@ -297,13 +350,11 @@ class DocenteController extends Controller
                 'staff' => 'No repitas miembros del equipo organizador.',
             ]);
         }
-        if ($staffIds !== [] && Usuario::query()
+        if ($staffIds !== [] && $this->staffCandidatesQuery($congreso)
             ->whereIn('id', $staffIds)
-            ->where('rol', 'docente')
-            ->where('activo', true)
             ->count() !== count(array_unique($staffIds))) {
             throw ValidationException::withMessages([
-                'staff' => 'Selecciona únicamente docentes activos de la lista.',
+                'staff' => 'Selecciona únicamente docentes postulados como staff.',
             ]);
         }
         if (count(array_filter(
@@ -316,7 +367,7 @@ class DocenteController extends Controller
         }
         if ($staffIds !== [] && $congreso->inscripciones()
             ->whereIn('usuario_id', $staffIds)
-            ->whereNotIn('rol_congreso', ['organizador', 'organizador principal'])
+            ->whereIn('rol_congreso', ['asistente', 'ponente', 'asistente y/o ponente'])
             ->exists()) {
             throw ValidationException::withMessages([
                 'staff' => 'No puedes asignar como organizador a alguien ya inscrito como participante.',

@@ -54,6 +54,11 @@ class Congreso extends Model
         return $this->hasMany(ConferenciaTaller::class, 'congreso_id');
     }
 
+    public function propuestas(): HasMany
+    {
+        return $this->hasMany(Propuesta::class, 'congreso_id');
+    }
+
     // Inscripciones de usuarios a este congreso
     public function inscripciones(): HasMany
     {
