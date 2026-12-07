@@ -210,7 +210,7 @@ class InscripcionCongresoController extends Controller
 
                 if (! $yaInscrito && $lugaresOcupados >= $actividad->cupo) {
                     throw ValidationException::withMessages([
-                        'actividades' => "Ya no hay lugares disponibles para: {$actividad->descripcion}.",
+                        'actividades' => 'Ya no hay lugares disponibles para: '.($actividad->nombre ?: $actividad->descripcion).'.',
                     ]);
                 }
             }

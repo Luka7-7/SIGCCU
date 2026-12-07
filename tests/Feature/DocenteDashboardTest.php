@@ -3,7 +3,6 @@
 namespace Tests\Feature;
 
 use App\Models\Carrera;
-use App\Models\ConferenciaTaller;
 use App\Models\Congreso;
 use App\Models\Propuesta;
 use App\Models\Usuario;
@@ -76,10 +75,15 @@ class DocenteDashboardTest extends TestCase
         $docente = $this->createUser('docente');
         $congreso = $this->createCongress();
         $propuesta = $this->createProposal($docente);
+        $propuesta->update([
+            'congreso_id' => $congreso->id,
+            'resumen_estado' => 'Aceptado',
+        ]);
 
         $this->actingAs($docente)
             ->post(route('docente.congresos.activities.store', $congreso), [
-                'descripcion' => 'Conferencia de prueba',
+                'nombre' => 'Conferencia de prueba',
+                'descripcion' => 'Descripción de la conferencia de prueba',
                 'tipo' => 'conferencia',
                 'cupo' => 30,
                 'ubicacion' => 'Auditorio',
@@ -93,7 +97,8 @@ class DocenteDashboardTest extends TestCase
         $this->assertDatabaseHas('conferencias_talleres', [
             'congreso_id' => $congreso->id,
             'propuestas_id' => $propuesta->id,
-            'descripcion' => 'Conferencia de prueba',
+            'nombre' => 'Conferencia de prueba',
+            'descripcion' => 'Descripción de la conferencia de prueba',
         ]);
     }
 
@@ -107,6 +112,7 @@ class DocenteDashboardTest extends TestCase
         $this->actingAs($docente)
             ->from(route('docente.congresos.activities', $congreso))
             ->post(route('docente.congresos.activities.store', $congreso), [
+                'nombre' => 'Actividad sin autorización',
                 'descripcion' => 'Actividad sin autorización',
                 'tipo' => 'conferencia',
                 'cupo' => 30,

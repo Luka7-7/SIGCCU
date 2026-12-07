@@ -6,10 +6,14 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Congreso extends Model
 {
+    use SoftDeletes;
+
     protected $table = 'congresos';
+
     public $timestamps = false;
 
     protected $fillable = [
@@ -31,10 +35,10 @@ class Congreso extends Model
     ];
 
     protected $casts = [
-        'fecha_inicio'   => 'date',
-        'fecha_fin'      => 'date',
-        'registro_abre'  => 'datetime',
-        'registro_cierre'=> 'datetime',
+        'fecha_inicio' => 'date',
+        'fecha_fin' => 'date',
+        'registro_abre' => 'datetime',
+        'registro_cierre' => 'datetime',
     ];
 
     // Sedes asociadas a este congreso (muchos a muchos)
@@ -69,7 +73,7 @@ class Congreso extends Model
     public function usuarios(): BelongsToMany
     {
         return $this->belongsToMany(Usuario::class, 'inscripciones_congresos', 'congreso_id', 'usuario_id')
-                    ->withPivot('fecha_hora_inscripcion', 'aceptado', 'fecha_hora_respuesta', 'rol_congreso');
+            ->withPivot('fecha_hora_inscripcion', 'aceptado', 'fecha_hora_respuesta', 'rol_congreso');
     }
 
     // Constancias emitidas para este congreso

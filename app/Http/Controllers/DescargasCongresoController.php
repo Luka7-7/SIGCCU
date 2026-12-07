@@ -78,7 +78,7 @@ class DescargasCongresoController extends Controller
                 'ia.tipo_participacion',
                 'ia.aceptado as actividad_aceptada',
                 'ct.id as actividad_id',
-                'ct.descripcion as actividad',
+                DB::raw('COALESCE(ct.nombre, ct.descripcion) as actividad'),
                 'ct.tipo as tipo_actividad',
                 'ct.fecha',
                 'ct.hora_inicio',

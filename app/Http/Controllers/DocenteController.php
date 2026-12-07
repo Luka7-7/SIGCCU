@@ -196,6 +196,7 @@ class DocenteController extends Controller
         $actividades = $congreso->conferenciasTalleres()
             ->when($busqueda !== '', fn ($query) => $query->where(function ($query) use ($busqueda) {
                 $query->where('descripcion', 'like', '%'.$busqueda.'%')
+                    ->orWhere('nombre', 'like', '%'.$busqueda.'%')
                     ->orWhere('ubicacion', 'like', '%'.$busqueda.'%');
             }))
             ->when($tipo !== '', fn ($query) => $query->where('tipo', $tipo))
@@ -207,6 +208,7 @@ class DocenteController extends Controller
             ->fragment('actividades');
 
         $esCreador = (int) $congreso->creador_id === (int) $request->user()->id;
+        $puedeCrearSinPropuesta = $this->canCreateActivityWithoutProposal($request, $congreso);
 
         return view('docente.congresos.activities', [
             'congreso' => $congreso,
@@ -222,6 +224,7 @@ class DocenteController extends Controller
                 ? $congreso->propuestas()->with('usuario')->orderByDesc('id')->get()
                 : collect(),
             'esCreador' => $esCreador,
+            'puedeCrearSinPropuesta' => $puedeCrearSinPropuesta,
             'esOrganizador' => (int) $congreso->creador_id === (int) $request->user()->id
                 || $congreso->inscripciones()
                     ->where('usuario_id', $request->user()->id)
@@ -233,8 +236,10 @@ class DocenteController extends Controller
     public function storeActivity(Request $request, Congreso $congreso): RedirectResponse
     {
         $this->authorizeDocente($request);
+        $puedeCrearSinPropuesta = $this->canCreateActivityWithoutProposal($request, $congreso);
 
         $data = $request->validate([
+            'nombre' => ['required', 'string', 'max:150'],
             'descripcion' => ['required', 'string', 'max:5000'],
             'tipo' => ['required', Rule::in(['conferencia', 'taller'])],
             'cupo' => ['required', 'integer', 'min:1'],
@@ -248,13 +253,16 @@ class DocenteController extends Controller
             'hora_inicio' => ['required', 'date_format:H:i'],
             'hora_fin' => ['required', 'date_format:H:i', 'after:hora_inicio'],
             'propuestas_id' => [
-                'required',
+                Rule::requiredIf(! $puedeCrearSinPropuesta),
+                'nullable',
                 'integer',
                 Rule::exists('propuestas', 'id')
                     ->where('congreso_id', $congreso->id)
                     ->where('resumen_estado', 'Aceptado'),
             ],
         ], [
+            'nombre.required' => 'Escribe el nombre de la actividad.',
+            'nombre.max' => 'El nombre no debe exceder 150 caracteres.',
             'descripcion.required' => 'Escribe la descripción de la actividad.',
             'descripcion.max' => 'La descripción no debe exceder 5000 caracteres.',
             'tipo.required' => 'Selecciona si es conferencia o taller.',
@@ -265,8 +273,8 @@ class DocenteController extends Controller
             'fecha.after_or_equal' => 'La fecha debe estar dentro de las fechas del congreso.',
             'fecha.before_or_equal' => 'La fecha debe estar dentro de las fechas del congreso.',
             'hora_fin.after' => 'La hora de finalización debe ser posterior a la hora de inicio.',
-            'propuestas_id.required' => 'Selecciona la propuesta relacionada con la actividad.',
-            'propuestas_id.exists' => 'Selecciona una de tus propuestas.',
+            'propuestas_id.required' => 'Selecciona una propuesta aceptada de este congreso.',
+            'propuestas_id.exists' => 'Selecciona una propuesta aceptada de este congreso.',
         ]);
 
         $congreso->conferenciasTalleres()->create($data);
@@ -307,6 +315,15 @@ class DocenteController extends Controller
     {
         $this->authorizeDocente($request);
         abort_unless((int) $congreso->creador_id === (int) $request->user()->id, 404);
+    }
+
+    private function canCreateActivityWithoutProposal(Request $request, Congreso $congreso): bool
+    {
+        return (int) $congreso->creador_id === (int) $request->user()->id
+            || $congreso->inscripciones()
+                ->where('usuario_id', $request->user()->id)
+                ->where('rol_congreso', 'organizador principal')
+                ->exists();
     }
 
     private function staffCandidatesQuery(Congreso $congreso)

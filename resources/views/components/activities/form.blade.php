@@ -11,7 +11,12 @@
         @error('tipo')<div class="invalid-feedback" id="activity-error-tipo">{{ $message }}</div>@enderror
     </div>
     <div class="col-12">
-        <label for="activity-descripcion" class="form-label required">Nombre y descripción de la actividad</label>
+        <label for="activity-nombre" class="form-label required">Nombre de la actividad</label>
+        <input id="activity-nombre" name="nombre" type="text" class="form-control @error('nombre') is-invalid @enderror" value="{{ old('nombre') }}" maxlength="150" required @error('nombre') aria-invalid="true" aria-describedby="activity-error-nombre" @enderror>
+        @error('nombre')<div class="invalid-feedback" id="activity-error-nombre">{{ $message }}</div>@enderror
+    </div>
+    <div class="col-12">
+        <label for="activity-descripcion" class="form-label required">Descripción</label>
         <textarea id="activity-descripcion" name="descripcion" class="form-control @error('descripcion') is-invalid @enderror" rows="4" maxlength="5000" required @error('descripcion') aria-invalid="true" aria-describedby="activity-error-descripcion" @enderror>{{ old('descripcion') }}</textarea>
         @error('descripcion')<div class="invalid-feedback" id="activity-error-descripcion">{{ $message }}</div>@enderror
     </div>

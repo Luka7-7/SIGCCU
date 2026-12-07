@@ -99,5 +99,9 @@
         <x-pagination :paginator="$actividades" label="Paginación de actividades" />
 
     </div>
-    <x-modals.create-activity :congreso="$congreso" :propuestas="$propuestas" />
+    <x-modals.create-activity
+        :congreso="$congreso"
+        :propuestas="$propuestas"
+        :puede-crear-sin-propuesta="$puedeCrearSinPropuesta"
+    />
 </x-layout.main>

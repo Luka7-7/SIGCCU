@@ -50,7 +50,7 @@ class LoginController extends Controller
         }
 
         if ($request->user()->rol === 'administrador') {
-            return redirect()->route('profile');
+            return redirect()->route('administracion.index');
         }
 
         return redirect()->intended(route('profile'));

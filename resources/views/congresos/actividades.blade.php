@@ -103,9 +103,12 @@
                 >
                 <span class="w-100">
                   <span class="d-flex flex-wrap justify-content-between gap-2">
-                    <strong>{{ $actividad->descripcion }}</strong>
+                    <strong>{{ $actividad->nombre ?: $actividad->descripcion }}</strong>
                     <span class="badge bg-azure-lt">{{ ucfirst($actividad->tipo) }}</span>
                   </span>
+                  @if ($actividad->nombre)
+                    <span class="d-block">{{ $actividad->descripcion }}</span>
+                  @endif
                   <span class="d-block text-secondary">
                     {{ $actividad->fecha->format('d/m/Y') }} ·
                     {{ substr($actividad->hora_inicio, 0, 5) }}–{{ substr($actividad->hora_fin, 0, 5) }} ·

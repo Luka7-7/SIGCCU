@@ -13,6 +13,7 @@ class ConferenciaTaller extends Model
     public $timestamps = false;
 
     protected $fillable = [
+        'nombre',
         'descripcion',
         'tipo',
         'cupo',

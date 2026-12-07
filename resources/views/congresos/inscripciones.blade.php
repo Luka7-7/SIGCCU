@@ -79,7 +79,10 @@
                 <ul class="mb-0">
                   @foreach ($congreso->conferenciasTalleres as $actividad)
                     <li>
-                      <strong>{{ ucfirst($actividad->tipo) }}:</strong> {{ $actividad->descripcion }}
+                      <strong>{{ ucfirst($actividad->tipo) }}:</strong> {{ $actividad->nombre ?: $actividad->descripcion }}
+                      @if ($actividad->nombre)
+                        <span>— {{ $actividad->descripcion }}</span>
+                      @endif
                       <span class="text-secondary">
                         · {{ $actividad->fecha->format('d/m/Y') }}
                         · {{ substr($actividad->hora_inicio, 0, 5) }}–{{ substr($actividad->hora_fin, 0, 5) }}

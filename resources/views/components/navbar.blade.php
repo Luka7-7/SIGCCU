@@ -83,7 +83,7 @@
               <ul class="navbar-nav">
                 <li class="nav-item">
                   <a class="nav-link"
-                    href="{{ auth()->user()->rol === 'docente' ? route('docente.dashboard') : route('profile') }}"
+                    href="{{ auth()->user()->rol === 'docente' ? route('docente.dashboard') : (auth()->user()->rol === 'administrador' ? route('administracion.index') : route('profile')) }}"
                     role="button" aria-haspopup="true" aria-expanded="false">
                     <span class="nav-link-icon"><!-- Download SVG icon from http://tabler.io/icons/icon/home -->
                       <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none"
@@ -94,7 +94,7 @@
                         <path d="M9 21v-6a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v6"></path>
                       </svg></span>
 
-                    <span class="nav-link-title">Tablero</span>
+                    <span class="nav-link-title">{{ auth()->user()->rol === 'administrador' ? 'Administración' : 'Tablero' }}</span>
                   </a>
                 </li>
                 <!-- BEGIN NAVBAR ITEM -->

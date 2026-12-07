@@ -66,6 +66,7 @@ CREATE TABLE IF NOT EXISTS `congresos` (
   `eje_tematico` VARCHAR(100) NOT NULL,
   `convocatoria_url` VARCHAR(45) NULL DEFAULT NULL,
   `anexo_tecnico_url` VARCHAR(45) NULL DEFAULT NULL,
+  `deleted_at` TIMESTAMP NULL DEFAULT NULL,
   PRIMARY KEY (`id`)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
@@ -123,6 +124,7 @@ CREATE TABLE IF NOT EXISTS `congresos_programas` (
 -- -----------------------------------------------------
 CREATE TABLE IF NOT EXISTS `conferencias_talleres` (
   `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `nombre` VARCHAR(150) NULL DEFAULT NULL,
   `descripcion` TEXT NOT NULL,
   `tipo` ENUM('conferencia', 'taller') NOT NULL,
   `cupo` INT NOT NULL,
@@ -237,24 +239,6 @@ CREATE TABLE IF NOT EXISTS `constancias` (
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
 -- -----------------------------------------------------
--- Table `evaluadores`
--- -----------------------------------------------------
-CREATE TABLE IF NOT EXISTS `evaluadores` (
-  `id` INT UNSIGNED NOT NULL AUTO_INCREMENT,
-  `usuario_id` INT UNSIGNED NOT NULL,
-  `licenciatura` VARCHAR(100) NOT NULL,
-  `maestria` VARCHAR(100) NULL DEFAULT NULL,
-  `doctorado` VARCHAR(100) NULL DEFAULT NULL,
-  PRIMARY KEY (`id`),
-  UNIQUE INDEX `usuario_id_UNIQUE` (`usuario_id` ASC),
-  CONSTRAINT `fk_evaluadores_usuarios`
-    FOREIGN KEY (`usuario_id`)
-    REFERENCES `usuarios` (`id`)
-    ON DELETE CASCADE
-    ON UPDATE CASCADE
-) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
-
--- -----------------------------------------------------
 -- Table `propuestas`
 -- -----------------------------------------------------
 CREATE TABLE IF NOT EXISTS `propuestas` (
@@ -264,12 +248,10 @@ CREATE TABLE IF NOT EXISTS `propuestas` (
   `resumen_estado` ENUM('Enviado', 'En revision', 'A corregir', 'Aceptado', 'Rechazado') NOT NULL DEFAULT 'Enviado',
   `usuario_id` INT UNSIGNED NOT NULL,
   `congreso_id` INT UNSIGNED NOT NULL,
-  `evaluador_id` INT UNSIGNED NULL DEFAULT NULL,
   `propuestascol` VARCHAR(45) NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
   INDEX `fk_propuestas_usuarios` (`usuario_id` ASC),
   INDEX `fk_propuestas_congresos` (`congreso_id` ASC),
-  INDEX `fk_propuestas_evaluadores` (`evaluador_id` ASC),
   CONSTRAINT `fk_propuestas_usuarios`
     FOREIGN KEY (`usuario_id`)
     REFERENCES `usuarios` (`id`)
@@ -279,11 +261,6 @@ CREATE TABLE IF NOT EXISTS `propuestas` (
     FOREIGN KEY (`congreso_id`)
     REFERENCES `congresos` (`id`)
     ON DELETE CASCADE
-    ON UPDATE CASCADE,
-  CONSTRAINT `fk_propuestas_evaluadores`
-    FOREIGN KEY (`evaluador_id`)
-    REFERENCES `evaluadores` (`id`)
-    ON DELETE SET NULL
     ON UPDATE CASCADE
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 
