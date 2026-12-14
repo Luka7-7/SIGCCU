@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Carrera;
 use App\Models\Congreso;
 use App\Models\Usuario;
 use Illuminate\Http\RedirectResponse;
@@ -19,6 +20,9 @@ class AdministracionController extends Controller
         'congresos_buscar',
         'congresos_estado',
         'congresos_page',
+        'carreras_buscar',
+        'carreras_estado',
+        'carreras_page',
     ];
 
     public function index(Request $request): View
@@ -36,6 +40,11 @@ class AdministracionController extends Controller
         $congresosBusqueda = is_string($congresosBusqueda) ? mb_substr(trim($congresosBusqueda), 0, 120) : '';
         $congresosEstado = $request->query('congresos_estado', '');
         $congresosEstado = in_array($congresosEstado, ['activos', 'baja'], true) ? $congresosEstado : '';
+
+        $carrerasBusqueda = $request->query('carreras_buscar', '');
+        $carrerasBusqueda = is_string($carrerasBusqueda) ? mb_substr(trim($carrerasBusqueda), 0, 120) : '';
+        $carrerasEstado = $request->query('carreras_estado', '');
+        $carrerasEstado = in_array($carrerasEstado, ['activos', 'baja'], true) ? $carrerasEstado : '';
 
         return view('administracion.index', [
             'usuarios' => Usuario::query()
@@ -63,12 +72,95 @@ class AdministracionController extends Controller
                 ->orderByDesc('id')
                 ->paginate(10, ['*'], 'congresos_page')
                 ->withQueryString(),
+            'carreras' => Carrera::withTrashed()
+                ->when($carrerasBusqueda !== '', fn ($query) => $query->where(function ($query) use ($carrerasBusqueda) {
+                    $query->where('nombre_carrera', 'like', '%'.$carrerasBusqueda.'%')
+                        ->orWhere('unidad_academica', 'like', '%'.$carrerasBusqueda.'%')
+                        ->orWhere('institucion', 'like', '%'.$carrerasBusqueda.'%');
+                }))
+                ->when($carrerasEstado === 'activos', fn ($query) => $query->whereNull('deleted_at'))
+                ->when($carrerasEstado === 'baja', fn ($query) => $query->whereNotNull('deleted_at'))
+                ->orderBy('deleted_at')
+                ->orderBy('nombre_carrera')
+                ->paginate(10, ['*'], 'carreras_page')
+                ->withQueryString(),
             'usuariosBusqueda' => $usuariosBusqueda,
             'usuariosRol' => $usuariosRol,
             'usuariosEstado' => $usuariosEstado,
             'congresosBusqueda' => $congresosBusqueda,
             'congresosEstado' => $congresosEstado,
+            'carrerasBusqueda' => $carrerasBusqueda,
+            'carrerasEstado' => $carrerasEstado,
+            'areasCarrera' => [
+                'artes',
+                'ciencias basicas e ingenierias',
+                'ciencias economico y administrativas',
+                'ciencias biologicas y agropecuarias',
+                'ciencias de la salud',
+                'ciencias sociales y humanidades',
+            ],
         ]);
+    }
+
+    public function storeCareer(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'nombre_carrera' => ['required', 'string', 'max:90'],
+            'unidad_academica' => ['required', 'string', 'max:45'],
+            'area' => ['required', 'string', 'in:artes,ciencias basicas e ingenierias,ciencias economico y administrativas,ciencias biologicas y agropecuarias,ciencias de la salud,ciencias sociales y humanidades'],
+            'institucion' => ['required', 'string', 'max:90'],
+        ]);
+
+        $existing = Carrera::withTrashed()
+            ->where('nombre_carrera', $data['nombre_carrera'])
+            ->where('unidad_academica', $data['unidad_academica'])
+            ->where('area', $data['area'])
+            ->where('institucion', $data['institucion'])
+            ->first();
+
+        if ($existing && ! $existing->trashed()) {
+            throw ValidationException::withMessages([
+                'nombre_carrera' => 'Ya existe una carrera con esos datos.',
+            ]);
+        }
+
+        if ($existing) {
+            $existing->restore();
+        } else {
+            Carrera::query()->create($data);
+        }
+
+        return redirect()
+            ->route('administracion.index', $request->only(self::QUERY_PARAMETERS))
+            ->with('status', $existing
+                ? 'La carrera se dio de alta correctamente.'
+                : 'La carrera se creó correctamente.');
+    }
+
+    public function deleteCareer(Request $request, Carrera $carrera): RedirectResponse
+    {
+        $carrera->delete();
+
+        return redirect()
+            ->route('administracion.index', $request->only(self::QUERY_PARAMETERS))
+            ->with('status', 'La carrera se dio de baja y se conservó como eliminado lógico.');
+    }
+
+    public function restoreCareer(Request $request, int $carrera): RedirectResponse
+    {
+        $carrera = Carrera::withTrashed()->findOrFail($carrera);
+
+        if (! $carrera->trashed()) {
+            throw ValidationException::withMessages([
+                'carrera' => 'La carrera ya está activa.',
+            ]);
+        }
+
+        $carrera->restore();
+
+        return redirect()
+            ->route('administracion.index', $request->only(self::QUERY_PARAMETERS))
+            ->with('status', 'La carrera se dio de alta correctamente.');
     }
 
     public function updateUserStatus(Request $request, Usuario $usuario): RedirectResponse

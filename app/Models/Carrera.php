@@ -4,14 +4,17 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Carrera extends Model
 {
+    use SoftDeletes;
+
     protected $table = 'Carrera';
 
     public $timestamps = false;
 
-    public $incrementing = false;
+    public $incrementing = true;
 
     protected $fillable = [
         'id',

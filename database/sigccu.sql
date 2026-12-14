@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS `Carrera` (
   `unidad_academica` VARCHAR(100) NOT NULL,
   `area` ENUM('artes', 'ciencias basicas e ingenierias', 'ciencias economico y administrativas', 'ciencias biologicas y agropecuarias', 'ciencias de la salud', 'ciencias sociales y humanidades') NOT NULL,
   `institucion` VARCHAR(90) NOT NULL,
+  `deleted_at` TIMESTAMP NULL DEFAULT NULL,
   PRIMARY KEY (`id`)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4;
 

@@ -95,6 +95,51 @@ class AdministracionTest extends TestCase
         $this->assertNotNull(Congreso::query()->find($congreso->id));
     }
 
+    public function test_admin_can_create_soft_delete_and_restore_careers(): void
+    {
+        $admin = $this->createUser('administrador');
+
+        $this->actingAs($admin)
+            ->post(route('administracion.carreras.store'), [
+                'nombre_carrera' => 'Ingeniería en Sistemas',
+                'unidad_academica' => 'Unidad Académica de Ingeniería',
+                'area' => 'ciencias basicas e ingenierias',
+                'institucion' => 'Universidad Autónoma de Nayarit',
+            ])
+            ->assertRedirect(route('administracion.index'));
+
+        $carrera = Carrera::query()
+            ->where('nombre_carrera', 'Ingeniería en Sistemas')
+            ->firstOrFail();
+
+        $this->actingAs($admin)
+            ->get(route('administracion.index'))
+            ->assertOk()
+            ->assertSee('Crear carrera')
+            ->assertSee('Ingeniería en Sistemas')
+            ->assertSee('Dar de baja');
+
+        $this->actingAs($admin)
+            ->delete(route('administracion.carreras.delete', $carrera))
+            ->assertRedirect(route('administracion.index'));
+
+        $this->assertSoftDeleted('Carrera', ['id' => $carrera->id]);
+        $this->assertNull(Carrera::query()->find($carrera->id));
+
+        $this->actingAs($admin)
+            ->get(route('administracion.index'))
+            ->assertOk()
+            ->assertSee('Ingeniería en Sistemas')
+            ->assertSee('Dar de alta');
+
+        $this->actingAs($admin)
+            ->patch(route('administracion.carreras.restore', $carrera->id))
+            ->assertRedirect(route('administracion.index'));
+
+        $this->assertNotSoftDeleted('Carrera', ['id' => $carrera->id]);
+        $this->assertNotNull(Carrera::query()->find($carrera->id));
+    }
+
     public function test_only_admins_can_open_the_administration_panel(): void
     {
         $usuario = $this->createUser('alumno');

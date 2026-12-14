@@ -61,6 +61,12 @@ Route::middleware(['auth', 'cuenta-activa'])->group(function () {
         Route::get('/', [AdministracionController::class, 'index'])->name('index');
         Route::patch('/usuarios/{usuario}/estado', [AdministracionController::class, 'updateUserStatus'])
             ->name('usuarios.estado');
+        Route::post('/carreras', [AdministracionController::class, 'storeCareer'])
+            ->name('carreras.store');
+        Route::delete('/carreras/{carrera}', [AdministracionController::class, 'deleteCareer'])
+            ->name('carreras.delete');
+        Route::patch('/carreras/{carrera}/restaurar', [AdministracionController::class, 'restoreCareer'])
+            ->name('carreras.restore');
         Route::delete('/congresos/{congreso}', [AdministracionController::class, 'deleteCongress'])
             ->name('congresos.delete');
         Route::patch('/congresos/{congreso}/restaurar', [AdministracionController::class, 'restoreCongress'])

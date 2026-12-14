@@ -103,6 +103,123 @@
             <x-pagination :paginator="$usuarios" label="Paginación de usuarios" />
         </section>
 
+        <section class="card mb-4" aria-labelledby="carreras-title">
+            <div class="card-header d-flex align-items-center">
+                <h2 class="card-title mb-0" id="carreras-title">Carreras</h2>
+            </div>
+            <div class="card-body">
+                <form method="POST" action="{{ route('administracion.carreras.store') }}" class="row g-2 align-items-end mb-3">
+                    @csrf
+                    @foreach (request()->only(['usuarios_buscar', 'usuarios_rol', 'usuarios_estado', 'usuarios_page', 'congresos_buscar', 'congresos_estado', 'congresos_page', 'carreras_buscar', 'carreras_estado', 'carreras_page']) as $parameter => $value)
+                        <input type="hidden" name="{{ $parameter }}" value="{{ $value }}">
+                    @endforeach
+                    <div class="col-12 col-md">
+                        <label class="form-label" for="nombre-carrera">Nombre de la carrera</label>
+                        <input id="nombre-carrera" class="form-control" type="text" name="nombre_carrera" maxlength="90" value="{{ old('nombre_carrera') }}" required>
+                    </div>
+                    <div class="col-12 col-md">
+                        <label class="form-label" for="unidad-academica">Unidad académica</label>
+                        <input id="unidad-academica" class="form-control" type="text" name="unidad_academica" maxlength="45" value="{{ old('unidad_academica') }}" required>
+                    </div>
+                    <div class="col-12 col-md">
+                        <label class="form-label" for="area-carrera">Área</label>
+                        <select id="area-carrera" class="form-select" name="area" required>
+                            <option value="">Seleccione un área</option>
+                            @foreach ($areasCarrera as $area)
+                                <option value="{{ $area }}" @selected(old('area') === $area)>
+                                    {{ ucfirst($area) }}
+                                </option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="col-12 col-md">
+                        <label class="form-label" for="institucion-carrera">Institución</label>
+                        <input id="institucion-carrera" class="form-control" type="text" name="institucion" maxlength="90" value="{{ old('institucion') }}" required>
+                    </div>
+                    <div class="col-auto">
+                        <button type="submit" class="btn btn-primary">Crear carrera</button>
+                    </div>
+                </form>
+
+                <form method="GET" action="{{ route('administracion.index') }}" class="row g-2 align-items-end" role="search" aria-label="Buscar y filtrar carreras">
+                    @foreach (request()->only(['usuarios_buscar', 'usuarios_rol', 'usuarios_estado', 'usuarios_page', 'congresos_buscar', 'congresos_estado', 'congresos_page']) as $parameter => $value)
+                        <input type="hidden" name="{{ $parameter }}" value="{{ $value }}">
+                    @endforeach
+                    <div class="col-12 col-md">
+                        <label class="form-label" for="carreras-buscar">Buscar carrera</label>
+                        <input id="carreras-buscar" class="form-control" type="search" name="carreras_buscar" maxlength="120" value="{{ $carrerasBusqueda }}" placeholder="Nombre, unidad o institución">
+                    </div>
+                    <div class="col-12 col-sm-6 col-md-3">
+                        <label class="form-label" for="carreras-estado">Estado</label>
+                        <select id="carreras-estado" class="form-select" name="carreras_estado">
+                            <option value="">Todos</option>
+                            <option value="activos" @selected($carrerasEstado === 'activos')>Activas</option>
+                            <option value="baja" @selected($carrerasEstado === 'baja')>Baja</option>
+                        </select>
+                    </div>
+                    <div class="col-auto"><button type="submit" class="btn btn-primary">Filtrar</button></div>
+                    @if ($carrerasBusqueda !== '' || $carrerasEstado !== '')
+                        <div class="col-auto">
+                            <a class="btn btn-outline-secondary" href="{{ route('administracion.index', request()->only(['usuarios_buscar', 'usuarios_rol', 'usuarios_estado', 'usuarios_page', 'congresos_buscar', 'congresos_estado', 'congresos_page'])) }}">Limpiar</a>
+                        </div>
+                    @endif
+                </form>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-vcenter card-table">
+                    <thead>
+                        <tr>
+                            <th>Carrera</th>
+                            <th>Unidad académica</th>
+                            <th>Área</th>
+                            <th>Institución</th>
+                            <th>Estado</th>
+                            <th class="w-1">Acción</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse ($carreras as $carrera)
+                            <tr>
+                                <td><strong>{{ $carrera->nombre_carrera }}</strong></td>
+                                <td>{{ $carrera->unidad_academica }}</td>
+                                <td>{{ ucfirst($carrera->area) }}</td>
+                                <td>{{ $carrera->institucion }}</td>
+                                <td>
+                                    <span class="badge {{ $carrera->trashed() ? 'bg-red-lt' : 'bg-green-lt' }}">
+                                        {{ $carrera->trashed() ? 'Baja' : 'Activa' }}
+                                    </span>
+                                </td>
+                                <td>
+                                    @if ($carrera->trashed())
+                                        <form method="POST" action="{{ route('administracion.carreras.restore', $carrera->id) }}">
+                                            @csrf
+                                            @method('PATCH')
+                                            @foreach (request()->only(['usuarios_buscar', 'usuarios_rol', 'usuarios_estado', 'usuarios_page', 'congresos_buscar', 'congresos_estado', 'congresos_page', 'carreras_buscar', 'carreras_estado', 'carreras_page']) as $parameter => $value)
+                                                <input type="hidden" name="{{ $parameter }}" value="{{ $value }}">
+                                            @endforeach
+                                            <button type="submit" class="btn btn-sm btn-outline-success">Dar de alta</button>
+                                        </form>
+                                    @else
+                                        <form method="POST" action="{{ route('administracion.carreras.delete', $carrera) }}">
+                                            @csrf
+                                            @method('DELETE')
+                                            @foreach (request()->only(['usuarios_buscar', 'usuarios_rol', 'usuarios_estado', 'usuarios_page', 'congresos_buscar', 'congresos_estado', 'congresos_page', 'carreras_buscar', 'carreras_estado', 'carreras_page']) as $parameter => $value)
+                                                <input type="hidden" name="{{ $parameter }}" value="{{ $value }}">
+                                            @endforeach
+                                            <button type="submit" class="btn btn-sm btn-outline-danger">Dar de baja</button>
+                                        </form>
+                                    @endif
+                                </td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="6" class="text-secondary">No hay carreras que coincidan con los filtros.</td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+            <x-pagination :paginator="$carreras" label="Paginación de carreras" />
+        </section>
+
         <section class="card" aria-labelledby="congresos-title">
             <div class="card-header">
                 <h2 class="card-title mb-0" id="congresos-title">Congresos</h2>
